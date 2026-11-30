@@ -16,7 +16,7 @@ internal sealed class DisburseHandler(
         return runner.RunAsync(
             ReceiptHandler.Disburse, command.CommandId, nameof(DisbursementIntent), command.IntentId.Value,
             (repository, token) => DisburseAsync(command, repository, token),
-            cancellationToken, reconcileConflict: true);
+            cancellationToken);
     }
 
     private async Task<Result<LoanId, DomainError>> DisburseAsync(

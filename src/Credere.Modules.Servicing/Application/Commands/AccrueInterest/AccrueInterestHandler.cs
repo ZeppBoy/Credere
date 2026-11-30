@@ -11,6 +11,6 @@ internal sealed class AccrueInterestHandler(LoanCommandHandler loans, IInterestC
         ArgumentNullException.ThrowIfNull(command);
         return loans.HandleAsync(
             ReceiptHandler.AccrueInterest, command.CommandId, command.Id, command.BusinessDate, "businessDate",
-            loan => loan.AccrueInterest(command, calculator), cancellationToken, reconcileConflict: true);
+            loan => loan.AccrueInterest(command, calculator), cancellationToken);
     }
 }

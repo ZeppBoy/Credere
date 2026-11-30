@@ -140,6 +140,32 @@ public sealed class ServicingModuleTests(SqlServerFixture fixture)
     }
 
     [Fact]
+    public async Task DisburseAsync_ProductConfiguredAfterRejection_RetriesWithTheSameCommandId()
+    {
+        var registration = Registration();
+        await using var initialProvider = CreateProvider(NewProduct());
+        var initialModule = initialProvider.GetRequiredService<IServicingModule>();
+        var intent = Succeeded(await initialModule.RegisterDisbursementIntentAsync(registration, TestToken));
+        var command = new Disburse(Guid.NewGuid(), intent.Id, DisbursedOn, FirstDueDate, registration.CorrelationId);
+
+        var rejected = await initialModule.DisburseAsync(command, TestToken);
+        rejected.Error.Should().BeOfType<ValidationError>().Which.Field.Should().Be("product");
+        (await initialModule.GetDisbursementIntentAsync(intent.Id, TestToken))!.State.Should().Be(DisbursementIntentState.Pending);
+        (await PublishedAsync(registration.CorrelationId, TestToken)).Should().BeEmpty();
+        await using var db = fixture.CreateContext();
+        (await db.Receipts(ReceiptHandler.Disburse).AnyAsync(row => row.CommandId == command.CommandId, TestToken))
+            .Should().BeFalse();
+
+        await using var configuredProvider = CreateProvider(registration.Product);
+        var configuredModule = configuredProvider.GetRequiredService<IServicingModule>();
+        var id = Succeeded(await configuredModule.DisburseAsync(command, TestToken));
+        Succeeded(await configuredModule.DisburseAsync(command, TestToken)).Should().Be(id);
+        (await configuredModule.GetDisbursementIntentAsync(intent.Id, TestToken))!.LoanId.Should().Be(id);
+        (await PublishedAsync(registration.CorrelationId, TestToken)).Should().ContainSingle().Which
+            .Should().BeOfType<Published.LoanDisbursed>().Which.LoanId.Should().Be(id);
+    }
+
+    [Fact]
     public async Task ActivateAsync_ConfiguredHoliday_UsesTheFirstBusinessDayAfterIt()
     {
         var registration = Registration();
@@ -282,6 +308,31 @@ public sealed class ServicingModuleTests(SqlServerFixture fixture)
             .Should().BeOfType<NotFound>().Which.Id.Should().Be(unknown.Value);
         (await module.GetAsync(unknown, TestToken)).Should().BeNull();
         (await module.GetScheduleAsync(unknown, TestToken)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AccrueInterestAsync_MissingLoan_ReturnsNotFoundWithoutAReceipt()
+    {
+        await using var provider = CreateProvider(NewProduct());
+        var module = provider.GetRequiredService<IServicingModule>();
+        var loanId = NewLoanId();
+        var command = new AccrueInterest(Guid.NewGuid(), loanId, FirstDueDate, Guid.NewGuid());
+
+        var result = await module.AccrueInterestAsync(command, TestToken);
+        result.Error.Should().BeOfType<NotFound>().Which.Id.Should().Be(loanId.Value);
+
+        await using var db = fixture.CreateContext();
+        (await db.Receipts(ReceiptHandler.AccrueInterest).AnyAsync(row => row.CommandId == command.CommandId, TestToken))
+            .Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetDisbursementIntentAsync_UnknownId_ReturnsNull()
+    {
+        await using var provider = CreateProvider(NewProduct());
+        var module = provider.GetRequiredService<IServicingModule>();
+
+        (await module.GetDisbursementIntentAsync(NewIntentId(), TestToken)).Should().BeNull();
     }
 
     private ServiceProvider CreateProvider(

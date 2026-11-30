@@ -14,7 +14,7 @@ internal sealed class RegisterDisbursementIntentHandler(ServicingCommandRunner r
         return runner.RunAsync(
             ReceiptHandler.RegisterDisbursementIntent, command.CommandId, nameof(DisbursementIntent), command.SourceReference,
             (repository, token) => RegisterAsync(command, repository, token),
-            cancellationToken, reconcileConflict: true);
+            cancellationToken);
     }
 
     private static async Task<Result<DisbursementIntentView, DomainError>> RegisterAsync(

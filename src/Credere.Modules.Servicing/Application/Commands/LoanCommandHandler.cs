@@ -15,8 +15,7 @@ internal sealed class LoanCommandHandler(ServicingCommandRunner runner)
         LocalDate date,
         string dateField,
         Func<Loan, Result<T, DomainError>> apply,
-        CancellationToken cancellationToken,
-        bool reconcileConflict = false) =>
+        CancellationToken cancellationToken) =>
         runner.RunAsync(
             handler, commandId, nameof(Loan), id.Value,
             async (repository, token) =>
@@ -48,5 +47,5 @@ internal sealed class LoanCommandHandler(ServicingCommandRunner runner)
 
                 return result;
             },
-            cancellationToken, reconcileConflict);
+            cancellationToken);
 }

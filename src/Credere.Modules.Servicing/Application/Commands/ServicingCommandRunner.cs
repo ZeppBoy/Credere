@@ -7,25 +7,30 @@ namespace Credere.Modules.Servicing.Application.Commands;
 /// <summary>Owns the transaction and receipt for one facade call, with a fresh context on a retry.</summary>
 internal sealed class ServicingCommandRunner(IServiceScopeFactory scopeFactory)
 {
+    private const int MaxAttempts = 3;
+
     internal async Task<Result<T, DomainError>> RunAsync<T>(
         string handler,
         Guid commandId,
         string aggregate,
         Guid aggregateId,
         Func<ServicingRepository, CancellationToken, Task<Result<T, DomainError>>> apply,
-        CancellationToken cancellationToken,
-        bool reconcileConflict = false)
+        CancellationToken cancellationToken)
     {
         if (commandId == Guid.Empty)
         {
             return Result<T, DomainError>.Failure(new ValidationError("commandId", "must not be empty"));
         }
 
-        var result = await AttemptAsync(handler, commandId, aggregate, aggregateId, apply, cancellationToken)
-            .ConfigureAwait(false);
-        return reconcileConflict && !result.IsSuccess && result.Error is ConcurrencyConflict
-            ? await AttemptAsync(handler, commandId, aggregate, aggregateId, apply, cancellationToken).ConfigureAwait(false)
-            : result;
+        for (var attempt = 1; ; attempt++)
+        {
+            var result = await AttemptAsync(handler, commandId, aggregate, aggregateId, apply, cancellationToken)
+                .ConfigureAwait(false);
+            if (result.IsSuccess || result.Error is not ConcurrencyConflict || attempt == MaxAttempts)
+            {
+                return result;
+            }
+        }
     }
 
     private async Task<Result<T, DomainError>> AttemptAsync<T>(
@@ -45,17 +50,21 @@ internal sealed class ServicingCommandRunner(IServiceScopeFactory scopeFactory)
         }
 
         var outcome = await apply(repository, cancellationToken).ConfigureAwait(false);
-        repository.AddReceipt(handler, commandId, CommandOutcome.Serialize(outcome));
-        var commit = await repository.CommitAsync(aggregate, aggregateId, cancellationToken).ConfigureAwait(false);
-        if (commit.IsSuccess)
+        if (outcome.IsSuccess)
         {
-            return outcome;
+            repository.AddReceipt(handler, commandId, CommandOutcome.Serialize(outcome.Value));
+            var commit = await repository.CommitAsync(aggregate, aggregateId, cancellationToken).ConfigureAwait(false);
+            if (commit.IsSuccess)
+            {
+                return outcome;
+            }
+
+            outcome = Result<T, DomainError>.Failure(commit.Error);
         }
 
-        // The losing transaction is rolled back. A concurrent delivery of this command may already have its receipt.
+        // A concurrent winner may have committed since the first receipt check. Its state can cause a rejection
+        // before this attempt reaches SaveChanges, or its receipt can cause this transaction to roll back.
         previous = await repository.FindReceiptOutcomeAsync(handler, commandId, cancellationToken).ConfigureAwait(false);
-        return previous is null
-            ? Result<T, DomainError>.Failure(commit.Error)
-            : CommandOutcome.Deserialize<T>(previous);
+        return previous is null ? outcome : CommandOutcome.Deserialize<T>(previous);
     }
 }

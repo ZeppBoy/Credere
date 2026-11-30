@@ -1,20 +1,18 @@
 using System.Text.Json;
 using Credere.Core.Results;
-using Credere.Modules.Servicing.Contracts;
 using Credere.Modules.Servicing.Infrastructure.Serialization;
 
 namespace Credere.Modules.Servicing.Application.Commands;
 
-/// <summary>The stored result of a completed command (ADR-0007).</summary>
+/// <summary>The stored result of a successful command (ADR-0007).</summary>
 internal sealed record CommandOutcome(string Kind, JsonElement Payload)
 {
-    internal static string Serialize<T>(Result<T, DomainError> outcome)
+    private const string Success = "success";
+
+    internal static string Serialize<T>(T outcome)
     {
         var options = ServicingJson.Options;
-        var receipt = outcome.IsSuccess
-            ? new CommandOutcome("success", JsonSerializer.SerializeToElement(outcome.Value, options))
-            : new CommandOutcome(
-                outcome.Error.Code, JsonSerializer.SerializeToElement(outcome.Error, outcome.Error.GetType(), options));
+        var receipt = new CommandOutcome(Success, JsonSerializer.SerializeToElement(outcome, options));
         return JsonSerializer.Serialize(receipt, options);
     }
 
@@ -22,21 +20,12 @@ internal sealed record CommandOutcome(string Kind, JsonElement Payload)
     {
         var receipt = JsonSerializer.Deserialize<CommandOutcome>(json, ServicingJson.Options)
             ?? throw new JsonException("The command receipt is empty.");
-        if (receipt.Kind == "success")
+        if (receipt.Kind != Success)
         {
-            return Result<T, DomainError>.Success(receipt.Read<T>());
+            throw new JsonException($"Unexpected command receipt outcome '{receipt.Kind}'.");
         }
 
-        DomainError error = receipt.Kind switch
-        {
-            "validation" => receipt.Read<ValidationError>(),
-            "not-found" => receipt.Read<NotFound>(),
-            "invalid-state-transition" => receipt.Read<InvalidStateTransition>(),
-            "conflicting-terms" => receipt.Read<ConflictingTerms>(),
-            "payoff-quote-stale" => receipt.Read<PayoffQuoteStale>(),
-            _ => throw new JsonException($"Unknown command receipt outcome '{receipt.Kind}'."),
-        };
-        return Result<T, DomainError>.Failure(error);
+        return Result<T, DomainError>.Success(receipt.Read<T>());
     }
 
     private T Read<T>() => Payload.Deserialize<T>(ServicingJson.Options)
