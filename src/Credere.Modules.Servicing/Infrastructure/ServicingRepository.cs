@@ -151,7 +151,7 @@ internal sealed class ServicingRepository
     /// and any ledger rows those events imply.
     /// </summary>
     /// <param name="loan">The new loan, as <c>Disburse</c> returned it.</param>
-    /// <exception cref="InvalidOperationException">The loan was not just created.</exception>
+    /// <exception cref="InvalidOperationException">The loan was not just created or has a non-ISO date.</exception>
     public void AddLoan(Loan loan)
     {
         ArgumentNullException.ThrowIfNull(loan);
@@ -161,6 +161,7 @@ internal sealed class ServicingRepository
             throw new InvalidOperationException("Only a loan with no committed history can be added.");
         }
 
+        EnsureIsoDates(loan);
         var row = new LoanRow();
         ServicingRowMapper.Apply(row, loan);
         _db.Loans.Add(row);
@@ -171,7 +172,7 @@ internal sealed class ServicingRepository
     /// Stages the changes a command made to a loan that <see cref="FindLoanAsync"/> loaded in this unit of work.
     /// </summary>
     /// <param name="loan">The loaded loan, after its command method ran.</param>
-    /// <exception cref="InvalidOperationException">The loan was not loaded here, or is not the one that was.</exception>
+    /// <exception cref="InvalidOperationException">The loan does not follow the loaded stream or has a non-ISO date.</exception>
     public void UpdateLoan(Loan loan)
     {
         ArgumentNullException.ThrowIfNull(loan);
@@ -190,6 +191,7 @@ internal sealed class ServicingRepository
             return;
         }
 
+        EnsureIsoDates(loan);
         ServicingRowMapper.Apply(row, loan);
         StageEvents(loan);
     }
@@ -364,7 +366,6 @@ internal sealed class ServicingRepository
 
     private void StageEvents(Loan loan)
     {
-        EnsureIsoDates(loan);
         var recordedAt = _clock.GetCurrentInstant();
         var firstVersion = loan.Version - loan.UncommittedEvents.Count;
         for (var index = 0; index < loan.UncommittedEvents.Count; index++)

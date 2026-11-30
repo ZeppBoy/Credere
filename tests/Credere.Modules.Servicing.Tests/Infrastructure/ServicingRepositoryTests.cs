@@ -486,7 +486,7 @@ public sealed class ServicingRepositoryTests
     }
 
     [Fact]
-    public async Task AddLoan_DateInAnotherCalendar_IsRefusedBeforeAnythingIsStored()
+    public async Task AddLoan_DateInAnotherCalendar_LeavesNothingToCommit()
     {
         var intent = await _driver.RegisterIntentAsync(NewIntent());
         var loanId = NewLoanId();
@@ -498,8 +498,38 @@ public sealed class ServicingRepositoryTests
         var act = () => unit.Repository.AddLoan(loan);
 
         act.Should().Throw<InvalidOperationException>().WithMessage("*ISO-calendar only*");
+        (await unit.Repository.CommitAsync("Loan", loanId.Value, CancellationToken.None)).IsSuccess.Should().BeTrue();
+
         await using var db = _fixture.CreateContext();
-        (await db.Loans.AsNoTracking().AnyAsync(candidate => candidate.Id == loanId)).Should().BeFalse();
+        (await db.Loans.AnyAsync(row => row.Id == loanId)).Should().BeFalse();
+        (await db.LoanEvents.AnyAsync(row => row.StreamId == loanId)).Should().BeFalse();
+        (await db.LoanSchedules.AnyAsync(row => row.LoanId == loanId)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task UpdateLoan_EventDateInAnotherCalendar_LeavesStoredLoanUnchangedAfterCommit()
+    {
+        var (loanId, _, _) = await _driver.DisburseAsync();
+        await _driver.ChangeLoanAsync(loanId, loan => Succeeded(loan.Activate(ActivateOn(loanId), new Calendar())));
+        await using var unit = _driver.Unit();
+        var loan = (await unit.Repository.FindLoanAsync(loanId, CancellationToken.None))!;
+        var originalVersion = loan.Version;
+        var originalRowVersion = unit.Db.Loans.Local.Single().RowVersion.ToArray();
+        var aging = AgeOn(loanId, DefaultThreshold);
+        Succeeded(loan.ApplyAging(aging with { BusinessDate = aging.BusinessDate.WithCalendar(CalendarSystem.Julian) }));
+
+        var act = () => unit.Repository.UpdateLoan(loan);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*ISO-calendar only*");
+        (await unit.Repository.CommitAsync("Loan", loanId.Value, CancellationToken.None)).IsSuccess.Should().BeTrue();
+
+        await using var db = _fixture.CreateContext();
+        var stored = await db.Loans.AsNoTracking().SingleAsync(row => row.Id == loanId);
+        stored.State.Should().Be(LoanState.Active);
+        stored.StreamVersion.Should().Be(originalVersion);
+        stored.RowVersion.Should().Equal(originalRowVersion);
+        (await db.LoanEvents.LongCountAsync(row => row.StreamId == loanId)).Should().Be(originalVersion);
+        (await db.LoanSchedules.CountAsync(row => row.LoanId == loanId)).Should().Be(Schedule.Rows.Count);
     }
 
     [Fact]
