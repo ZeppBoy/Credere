@@ -41,6 +41,11 @@ internal sealed class DecideApplicationHandler
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        if (CommandIds.Validate(command.CommandId) is { } invalidId)
+        {
+            return Result<DecisionView, DomainError>.Failure(invalidId);
+        }
+
         var stored = await _repository
             .FindReceiptOutcomeAsync(ReceiptHandler.DecideApplication, command.CommandId, cancellationToken)
             .ConfigureAwait(false);

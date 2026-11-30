@@ -42,6 +42,11 @@ internal sealed class AcceptTermsHandler
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        if (CommandIds.Validate(command.CommandId) is { } invalidId)
+        {
+            return Result<Unit, DomainError>.Failure(invalidId);
+        }
+
         var stored = await _repository
             .FindReceiptOutcomeAsync(ReceiptHandler.AcceptTerms, command.CommandId, cancellationToken)
             .ConfigureAwait(false);

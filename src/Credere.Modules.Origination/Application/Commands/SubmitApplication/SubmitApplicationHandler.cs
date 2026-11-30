@@ -40,6 +40,11 @@ internal sealed class SubmitApplicationHandler
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        if (CommandIds.Validate(command.CommandId) is { } invalidId)
+        {
+            return Result<LoanApplicationId, DomainError>.Failure(invalidId);
+        }
+
         var stored = await _repository
             .FindReceiptOutcomeAsync(ReceiptHandler.SubmitApplication, command.CommandId, cancellationToken)
             .ConfigureAwait(false);
