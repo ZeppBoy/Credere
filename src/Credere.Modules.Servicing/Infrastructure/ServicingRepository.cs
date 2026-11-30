@@ -20,10 +20,15 @@ namespace Credere.Modules.Servicing.Infrastructure;
 /// <see cref="CommitAsync"/> the context holds stale rows, so a retry uses a new scope.
 /// </para>
 /// <para>
-/// A loan is rebuilt from its history, because the aggregate has no other way in. The state row is read first, and
-/// only the history up to its stream version is replayed, so a writer that commits in between cannot slip an unseen
-/// event into the aggregate. The tracked state row then carries its <c>RowVersion</c> into the update, which fails with
-/// a <see cref="ConcurrencyConflict"/> if anyone else saved first.
+/// A command loads its loan from the current-state row and the schedule snapshot (ADR-0004), so a history the code
+/// cannot read, such as an event at a version with no upcaster, does not block an ordinary write. The tracked state
+/// row carries its <c>RowVersion</c> into the update, which fails with a <see cref="ConcurrencyConflict"/> if anyone
+/// else saved first. <see cref="RehydrateLoanAsync"/> replays the history instead, for audit and rebuilds.
+/// </para>
+/// <para>
+/// Business dates are ISO-calendar only in M2: the stored schedule is written as ISO dates, and the loan's recurrence
+/// is rebuilt in the calendar of its first payment date. A loan with a date in another calendar is refused when it is
+/// staged, because it could be saved but not loaded again.
 /// </para>
 /// <para>
 /// The two ledgers and the schedule snapshot are written from the events a command raised, in the same transaction.
@@ -50,14 +55,45 @@ internal sealed class ServicingRepository
         _clock = clock;
     }
 
-    /// <summary>Loads a loan by replaying its history.</summary>
+    /// <summary>Loads a loan for a command from its current-state row and schedule snapshot, without reading the history.</summary>
+    /// <param name="id">The loan id.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The loan with no uncommitted events, or <see langword="null"/> when none has that id.</returns>
+    /// <exception cref="InvalidOperationException">The stored rows are inconsistent.</exception>
+    public async Task<Loan?> FindLoanAsync(LoanId id, CancellationToken cancellationToken)
+    {
+        var row = await _db.Loans
+            .SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken)
+            .ConfigureAwait(false);
+        if (row is null)
+        {
+            return null;
+        }
+
+        var schedule = await _db.LoanSchedules
+            .AsNoTracking()
+            .Where(candidate => candidate.LoanId == id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return Loan.Restore(ServicingRowMapper.ToSnapshot(row, schedule));
+    }
+
+    /// <summary>
+    /// Rebuilds a loan by replaying its history, for audit and rebuilds. The result is not tracked, so it cannot be
+    /// passed to <see cref="UpdateLoan"/>.
+    /// </summary>
     /// <param name="id">The loan id.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The loan with no uncommitted events, or <see langword="null"/> when none has that id.</returns>
     /// <exception cref="InvalidOperationException">The stored history is incomplete or inconsistent with the state row.</exception>
-    public async Task<Loan?> FindLoanAsync(LoanId id, CancellationToken cancellationToken)
+    /// <remarks>
+    /// The state row is read first, and only the history up to its stream version is replayed, so a writer that
+    /// commits in between cannot slip an unseen event into the aggregate.
+    /// </remarks>
+    public async Task<Loan?> RehydrateLoanAsync(LoanId id, CancellationToken cancellationToken)
     {
         var row = await _db.Loans
+            .AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken)
             .ConfigureAwait(false);
         if (row is null)
@@ -298,8 +334,37 @@ internal sealed class ServicingRepository
     private static bool IsUniqueViolation(DbUpdateException exception) =>
         exception.InnerException is SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation };
 
+    private static void EnsureIsoDates(Loan loan)
+    {
+        var dates = new List<(string Name, LocalDate Date)>
+        {
+            (nameof(Loan.DisbursementDate), loan.DisbursementDate),
+            (nameof(Loan.FirstPaymentDate), loan.FirstPaymentDate),
+            (nameof(Loan.AccruedThroughDate), loan.AccruedThroughDate),
+            (nameof(Loan.AccrualSegmentStart), loan.AccrualSegmentStart),
+        };
+        dates.AddRange(loan.Schedule.Rows.Select(row => ($"schedule row {row.Index} payment date", row.PaymentDate)));
+        foreach (var @event in loan.UncommittedEvents)
+        {
+            dates.Add(($"{@event.GetType().Name} effective date", @event.Context.EffectiveDate));
+            if (@event is InterestAccrued accrued)
+            {
+                dates.Add(($"{nameof(InterestAccrued)} period start", accrued.PeriodStart));
+                dates.Add(($"{nameof(InterestAccrued)} segment start", accrued.SegmentStart));
+            }
+        }
+
+        var foreign = dates.FirstOrDefault(item => item.Date.Calendar != CalendarSystem.Iso);
+        if (foreign.Name is not null)
+        {
+            throw new InvalidOperationException(
+                $"Loan {loan.Id.Value} has {foreign.Name} in the {foreign.Date.Calendar.Name} calendar. Business dates are ISO-calendar only, because a schedule in another calendar cannot be loaded again.");
+        }
+    }
+
     private void StageEvents(Loan loan)
     {
+        EnsureIsoDates(loan);
         var recordedAt = _clock.GetCurrentInstant();
         var firstVersion = loan.Version - loan.UncommittedEvents.Count;
         for (var index = 0; index < loan.UncommittedEvents.Count; index++)

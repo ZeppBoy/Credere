@@ -1,5 +1,6 @@
 using Credere.Core.Results;
 using Credere.Modules.Servicing.Contracts;
+using Credere.Modules.Servicing.Domain;
 using Credere.Modules.Servicing.Infrastructure;
 using FluentAssertions;
 using Xunit;
@@ -134,6 +135,61 @@ public sealed class ServicingRowMapperTests
 
         view.Should().Be(new DisbursementIntentView(
             intent.Id, intent.SourceReference, 3, intent.Product, intent.Terms, DisbursementIntentState.Disbursed, loanId));
+    }
+
+    [Theory]
+    [InlineData(LoanState.Disbursed)]
+    [InlineData(LoanState.Active)]
+    [InlineData(LoanState.PastDue)]
+    [InlineData(LoanState.Defaulted)]
+    [InlineData(LoanState.PaidOff)]
+    [InlineData(LoanState.WrittenOff)]
+    public void ToSnapshot_RowsOfALoanInAnyState_RestoreALoanEqualToTheOneWritten(LoanState state)
+    {
+        var loan = CreateLoan(state);
+        var row = new LoanRow();
+        ServicingRowMapper.Apply(row, loan);
+        var scheduleRows = ServicingRowMapper.ToScheduleRows(loan.Id, loan.Schedule);
+
+        var restored = Loan.Restore(ServicingRowMapper.ToSnapshot(row, scheduleRows));
+
+        restored.Id.Should().Be(loan.Id);
+        restored.State.Should().Be(loan.State);
+        restored.Version.Should().Be(loan.Version);
+        restored.DaysPastDue.Should().Be(loan.DaysPastDue);
+        restored.RemainingPrincipal.Should().Be(loan.RemainingPrincipal);
+        restored.FeesOutstanding.Should().Be(loan.FeesOutstanding);
+        restored.CurrentInterest.Should().Be(loan.CurrentInterest);
+        restored.PastDueInterest.Should().Be(loan.PastDueInterest);
+        restored.AccruedThroughDate.Should().Be(loan.AccruedThroughDate);
+        restored.AccrualSegmentStart.Should().Be(loan.AccrualSegmentStart);
+        restored.ProductTerms.Should().Be(loan.ProductTerms);
+        restored.Schedule.Should().Be(loan.Schedule);
+        restored.UncommittedEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ToSnapshot_UnknownDayCountConvention_Throws()
+    {
+        var row = new LoanRow();
+        ServicingRowMapper.Apply(row, CreateLoan());
+        row.DayCountConvention = "30/360 something";
+
+        var act = () => ServicingRowMapper.ToSnapshot(row, ServicingRowMapper.ToScheduleRows(Id, Schedule));
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*not a built-in day-count convention*");
+    }
+
+    [Fact]
+    public void ToSnapshot_NonPositiveThreshold_Throws()
+    {
+        var row = new LoanRow();
+        ServicingRowMapper.Apply(row, CreateLoan());
+        row.PastDueThreshold = 0;
+
+        var act = () => ServicingRowMapper.ToSnapshot(row, ServicingRowMapper.ToScheduleRows(Id, Schedule));
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*invalid product terms*");
     }
 
     [Fact]

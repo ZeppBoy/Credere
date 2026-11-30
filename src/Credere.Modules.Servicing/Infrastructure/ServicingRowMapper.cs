@@ -3,6 +3,7 @@ using Credere.Core.ValueObjects;
 using Credere.Modules.Servicing.Application.Queries.GetLoan;
 using Credere.Modules.Servicing.Contracts;
 using Credere.Modules.Servicing.Domain;
+using Credere.Modules.Servicing.Infrastructure.Serialization;
 
 namespace Credere.Modules.Servicing.Infrastructure;
 
@@ -78,6 +79,65 @@ internal static class ServicingRowMapper
             row.DefaultThreshold,
             row.State,
             row.DaysPastDue);
+    }
+
+    /// <summary>
+    /// Builds the snapshot a loan is restored from for a command (ADR-0004): the current-state row, the schedule
+    /// snapshot, and the open accrual segment. The row's stream version is the snapshot's version.
+    /// </summary>
+    /// <param name="row">The current-state row.</param>
+    /// <param name="scheduleRows">The schedule snapshot rows of the same loan, in any order.</param>
+    /// <returns>The snapshot.</returns>
+    /// <exception cref="InvalidOperationException">The rows hold a value the domain would not have stored.</exception>
+    internal static LoanSnapshot ToSnapshot(LoanRow row, IReadOnlyCollection<LoanScheduleRow> scheduleRows)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(scheduleRows);
+
+        if (!DayCountConventionJsonConverter.Conventions.TryGetValue(row.DayCountConvention, out var dayCount))
+        {
+            throw new InvalidOperationException(
+                $"Loan {row.Id.Value} names '{row.DayCountConvention}', which is not a built-in day-count convention.");
+        }
+
+        ProductTerms productTerms;
+        try
+        {
+            productTerms = new ProductTerms(
+                dayCount, row.Frequency, row.Repayment, row.PastDueThreshold, row.DefaultThreshold, row.Calendar);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new InvalidOperationException($"Loan {row.Id.Value} holds invalid product terms: {exception.Message}", exception);
+        }
+
+        var terms = new AcceptedLoanTerms(
+            ToMoney(row.Principal, row.Currency),
+            Percentage.Create(row.NominalRate).Value,
+            LoanTerm.Create(row.TermMonths).Value);
+        var interest = new InterestAccrual.Position(
+            row.AccruedThroughDate,
+            row.AccrualSegmentStart,
+            ToMoney(row.CurrentInterest, row.Currency),
+            ToMoney(row.PastDueInterest, row.Currency));
+
+        return new LoanSnapshot(
+            row.Id,
+            row.DisbursementIntentId,
+            row.SourceReference,
+            row.TermsVersion,
+            row.Product,
+            terms,
+            productTerms,
+            row.DisbursementDate,
+            row.FirstPaymentDate,
+            ToSchedule(scheduleRows),
+            ToMoney(row.RemainingPrincipal, row.Currency),
+            ToMoney(row.FeesOutstanding, row.Currency),
+            interest,
+            row.State,
+            row.DaysPastDue,
+            row.StreamVersion);
     }
 
     /// <summary>Builds one row for each row of a schedule snapshot.</summary>

@@ -382,7 +382,7 @@ public sealed class ServicingRepositoryTests
     }
 
     [Fact]
-    public async Task FindLoanAsync_HistoryWithAGap_Throws()
+    public async Task RehydrateLoanAsync_HistoryWithAGap_Throws()
     {
         var (loanId, _, _) = await _driver.DisburseAsync();
         await _driver.ChangeLoanAsync(loanId, loan => Succeeded(loan.Activate(ActivateOn(loanId), new Calendar())));
@@ -393,13 +393,13 @@ public sealed class ServicingRepositoryTests
         }
 
         await using var unit = _driver.Unit();
-        var act = () => unit.Repository.FindLoanAsync(loanId, CancellationToken.None);
+        var act = () => unit.Repository.RehydrateLoanAsync(loanId, CancellationToken.None);
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*history holds 1 events*");
     }
 
     [Fact]
-    public async Task FindLoanAsync_EventStoredAtAnotherVersion_Throws()
+    public async Task RehydrateLoanAsync_EventStoredAtAnotherVersion_Throws()
     {
         var (loanId, _, _) = await _driver.DisburseAsync();
         await using (var db = _fixture.CreateContext())
@@ -409,13 +409,101 @@ public sealed class ServicingRepositoryTests
         }
 
         await using var unit = _driver.Unit();
-        var act = () => unit.Repository.FindLoanAsync(loanId, CancellationToken.None);
+        var act = () => unit.Repository.RehydrateLoanAsync(loanId, CancellationToken.None);
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*no upcaster*");
     }
 
     [Fact]
-    public async Task FindLoanAsync_PayloadNamingAnotherLoan_Throws()
+    public async Task FindLoanAsync_AuditEventAtUnsupportedVersion_LoadsFromTheStateRow()
+    {
+        var (loanId, _, _) = await _driver.DisburseAsync();
+        await _driver.ChangeLoanAsync(loanId, loan => Succeeded(loan.Activate(ActivateOn(loanId), new Calendar())));
+        await using (var db = _fixture.CreateContext())
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE servicing.LoanEvents SET EventVersion = 2 WHERE StreamId = {loanId.Value}");
+        }
+
+        await using var unit = _driver.Unit();
+        var restored = await unit.Repository.FindLoanAsync(loanId, CancellationToken.None);
+        var replay = () => unit.Repository.RehydrateLoanAsync(loanId, CancellationToken.None);
+
+        restored!.State.Should().Be(LoanState.Active);
+        restored.Version.Should().Be(2);
+        restored.UncommittedEvents.Should().BeEmpty();
+        await replay.Should().ThrowAsync<InvalidOperationException>().WithMessage("*no upcaster*");
+    }
+
+    [Fact]
+    public async Task FindLoanAsync_RestoredLoan_MatchesTheReplayedHistoryAndAcceptsTheNextCommand()
+    {
+        var (loanId, _, _) = await _driver.DisburseAsync();
+        await _driver.ChangeLoanAsync(loanId, loan => Succeeded(loan.Activate(ActivateOn(loanId), new Calendar())));
+        await _driver.ChangeLoanAsync(
+            loanId, loan => Succeeded(loan.AccrueInterest(AccrueOn(loanId, Date("2026-02-16")), Calculator)));
+
+        await using (var unit = _driver.Unit())
+        {
+            var restored = (await unit.Repository.FindLoanAsync(loanId, CancellationToken.None))!;
+            var replayed = (await unit.Repository.RehydrateLoanAsync(loanId, CancellationToken.None))!;
+
+            restored.Version.Should().Be(replayed.Version);
+            restored.State.Should().Be(replayed.State);
+            restored.RemainingPrincipal.Should().Be(replayed.RemainingPrincipal);
+            restored.CurrentInterest.Should().Be(replayed.CurrentInterest);
+            restored.PastDueInterest.Should().Be(replayed.PastDueInterest);
+            restored.AccruedThroughDate.Should().Be(replayed.AccruedThroughDate);
+            restored.AccrualSegmentStart.Should().Be(replayed.AccrualSegmentStart);
+            restored.Schedule.Should().Be(replayed.Schedule);
+        }
+
+        await _driver.ChangeLoanAsync(
+            loanId, loan => Succeeded(loan.AccrueInterest(AccrueOn(loanId, Date("2026-02-20")), Calculator)));
+
+        await using var reader = _driver.Unit();
+        var versions = await reader.Db.LoanEvents.AsNoTracking()
+            .Where(candidate => candidate.StreamId == loanId)
+            .OrderBy(candidate => candidate.StreamVersion)
+            .Select(candidate => candidate.StreamVersion)
+            .ToListAsync();
+        versions.Should().Equal(1, 2, 3, 4);
+    }
+
+    [Fact]
+    public async Task FindLoanAsync_StateRowWithoutScheduleRows_Throws()
+    {
+        var (loanId, _, _) = await _driver.DisburseAsync();
+        await using (var db = _fixture.CreateContext())
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM servicing.LoanSchedules WHERE LoanId = {loanId.Value}");
+        }
+
+        await using var unit = _driver.Unit();
+        var act = () => unit.Repository.FindLoanAsync(loanId, CancellationToken.None);
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*at least one row*");
+    }
+
+    [Fact]
+    public async Task AddLoan_DateInAnotherCalendar_IsRefusedBeforeAnythingIsStored()
+    {
+        var intent = await _driver.RegisterIntentAsync(NewIntent());
+        var loanId = NewLoanId();
+        var julian = new LocalDate(2026, 1, 15, CalendarSystem.Julian);
+        await using var unit = _driver.Unit();
+        var loaded = (await unit.Repository.FindIntentAsync(intent.Id, CancellationToken.None))!;
+        var loan = NewLoan(loanId, loaded, julian);
+
+        var act = () => unit.Repository.AddLoan(loan);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*ISO-calendar only*");
+        await using var db = _fixture.CreateContext();
+        (await db.Loans.AsNoTracking().AnyAsync(candidate => candidate.Id == loanId)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RehydrateLoanAsync_PayloadNamingAnotherLoan_Throws()
     {
         var (loanId, _, _) = await _driver.DisburseAsync();
         var other = NewLoanId();
@@ -426,7 +514,7 @@ public sealed class ServicingRepositoryTests
         }
 
         await using var unit = _driver.Unit();
-        var act = () => unit.Repository.FindLoanAsync(loanId, CancellationToken.None);
+        var act = () => unit.Repository.RehydrateLoanAsync(loanId, CancellationToken.None);
 
         await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage($"*holds LoanDisbursed for loan {other.Value}*");
