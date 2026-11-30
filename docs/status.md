@@ -1,6 +1,6 @@
 # Status
 
-**Last reviewed:** 2026-11-27 (M2 progress)
+**Last reviewed:** 2026-11-30 (M2 progress)
 
 Statuses:
 - **Planned** — in the roadmap, not implemented.
@@ -28,7 +28,9 @@ Statuses:
 
 ## M2 — Origination + Servicing modules
 
-The solution suite passed all 1,201 tests on [`main` at `a0efde5`](https://github.com/ZeppBoy/Credere/commit/a0efde5ef1a6fac366e46ebf4ae50d0a58fff2b4), including seven architecture tests.
+The solution suite passed all 1,258 tests, including seven architecture tests, on `main` at `0fdd0ee`. [Tested commit](https://github.com/ZeppBoy/Credere/commit/0fdd0eeefbc48d16c3a55ec255f1df976d6fffa5)
+
+A separate restore against the current NuGet advisory snapshot reported NU1902 and NU1903 failures. [Dependency follow-up #105](https://github.com/ZeppBoy/Credere/issues/105)
 
 | Area | Status |
 |---|---|
@@ -38,6 +40,7 @@ The solution suite passed all 1,201 tests on [`main` at `a0efde5`](https://githu
 | Payment allocation waterfall | Verified against the approved reference cases and property tests ([M2-02](https://github.com/ZeppBoy/Credere/pull/88)) |
 | Interest accrual and dated payoff calculations | Verified against the approved reference cases and property tests ([M2-03](https://github.com/ZeppBoy/Credere/pull/89)) |
 | `Loan` aggregate and lifecycle, including disbursement, activation, aging, payments, payoff, terminal transitions, and history replay | Verified ([M2-04](https://github.com/ZeppBoy/Credere/pull/96)) |
+| Aggregate restoration from current-state snapshots for Origination and Servicing | Verified by aggregate tests ([Origination #102](https://github.com/ZeppBoy/Credere/pull/102), [Servicing #103](https://github.com/ZeppBoy/Credere/pull/103)) |
 | SQL Server schemas, migrations, append-only history, outbox, and per-handler receipts | Planned ([M2-05](https://github.com/ZeppBoy/Credere/issues/72), [M2-06](https://github.com/ZeppBoy/Credere/issues/73)) |
 | Facade implementations and the persisted disbursement handoff | Planned ([M2-07](https://github.com/ZeppBoy/Credere/issues/74), [M2-08](https://github.com/ZeppBoy/Credere/issues/75), [M2-09](https://github.com/ZeppBoy/Credere/issues/76)) |
 | End-to-end SQL Server verification from application submission through payoff | Planned ([M2-09](https://github.com/ZeppBoy/Credere/issues/76)) |
