@@ -4,8 +4,11 @@ using Credere.Modules.Origination;
 using Credere.Modules.Reporting;
 using Credere.Modules.Servicing;
 using Microsoft.Extensions.Hosting;
+using NodaTime;
 
 var builder = Host.CreateApplicationBuilder(args);
+
+builder.Services.AddSingleton<IClock>(SystemClock.Instance);
 
 builder.Services
     .AddOriginationModule(builder.Configuration)
