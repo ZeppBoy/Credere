@@ -55,40 +55,82 @@ internal static class LoanApplicationRowMapper
     {
         ArgumentNullException.ThrowIfNull(row);
 
-        var applicant = new ApplicantSnapshot(
+        return new ApplicationView(
+            row.Id,
+            ToApplicant(row),
+            ProductCode.Create(row.ProductCode).Value,
+            ToRequestedTerms(row),
+            ToDecidedTerms(row),
+            row.TermsVersion,
+            row.State,
+            row.LastOutcome,
+            row.LastRationale,
+            row.SubmittedAt);
+    }
+
+    /// <summary>
+    /// Builds the snapshot the aggregate is restored from for a command (ADR-0004). The row's stream version is the
+    /// snapshot's version, so the next event the aggregate raises follows the last one stored.
+    /// </summary>
+    /// <param name="row">The current-state row.</param>
+    /// <returns>The snapshot.</returns>
+    /// <exception cref="InvalidOperationException">The row holds a value the domain would not have stored.</exception>
+    internal static LoanApplicationSnapshot ToSnapshot(LoanApplicationRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        UnderwritingDecision? decision = null;
+        if (row.LastOutcome is { } outcome)
+        {
+            decision = new UnderwritingDecision(
+                outcome,
+                row.LastRationale ?? throw new InvalidOperationException(
+                    $"Application {row.Id.Value} has a decision outcome but no rationale."),
+                row.LastDecidedAt ?? throw new InvalidOperationException(
+                    $"Application {row.Id.Value} has a decision outcome but no decision time."));
+        }
+
+        return new LoanApplicationSnapshot(
+            row.Id,
+            ToApplicant(row),
+            ProductCode.Create(row.ProductCode).Value,
+            ToRequestedTerms(row),
+            row.SubmittedAt,
+            row.State,
+            decision,
+            ToDecidedTerms(row),
+            row.TermsVersion,
+            row.StreamVersion);
+    }
+
+    private static ApplicantSnapshot ToApplicant(LoanApplicationRow row) =>
+        new(
             row.ApplicantId,
             row.FullName,
             row.DateOfBirth,
             row.CountryCode,
             ToMoney(row.MonthlyIncomeAmount, row.MonthlyIncomeCurrency),
             ToMoney(row.MonthlyDebtPaymentsAmount, row.MonthlyDebtPaymentsCurrency));
-        var requested = new RequestedTerms(
+
+    private static RequestedTerms ToRequestedTerms(LoanApplicationRow row) =>
+        new(
             ToMoney(row.RequestedPrincipalAmount, row.RequestedPrincipalCurrency),
             LoanTerm.Create(row.RequestedTermMonths).Value);
 
-        DecidedTerms? decided = null;
+    private static DecidedTerms? ToDecidedTerms(LoanApplicationRow row)
+    {
         if (row.DecidedPrincipalAmount is { } principal
             && row.DecidedPrincipalCurrency is { } currency
             && row.DecidedNominalRate is { } rate
             && row.DecidedTermMonths is { } months)
         {
-            decided = new DecidedTerms(
+            return new DecidedTerms(
                 ToMoney(principal, currency),
                 Percentage.Create(rate).Value,
                 LoanTerm.Create(months).Value);
         }
 
-        return new ApplicationView(
-            row.Id,
-            applicant,
-            ProductCode.Create(row.ProductCode).Value,
-            requested,
-            decided,
-            row.TermsVersion,
-            row.State,
-            row.LastOutcome,
-            row.LastRationale,
-            row.SubmittedAt);
+        return null;
     }
 
     private static Money ToMoney(decimal amount, string currency) => Money.Create(amount, currency).Value;

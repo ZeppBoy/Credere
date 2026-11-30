@@ -122,10 +122,12 @@ public sealed class LoanApplicationRepositoryTests(SqlServerFixture fixture)
 
         await using var unit = new UnitOfWork(fixture, _clock);
         var view = await unit.Reader.GetAsync(id, CancellationToken.None);
-        var replayed = await unit.Repository.FindAsync(id, CancellationToken.None);
+        var replayed = await unit.Repository.RehydrateAsync(id, CancellationToken.None);
+        var restored = await unit.Repository.FindAsync(id, CancellationToken.None);
 
         view!.DecidedTerms!.NominalRate.Value.Should().Be(rate);
         replayed!.DecidedTerms!.NominalRate.Value.Should().Be(rate);
+        restored!.DecidedTerms!.NominalRate.Value.Should().Be(rate);
     }
 
     [Theory]
@@ -140,7 +142,8 @@ public sealed class LoanApplicationRepositoryTests(SqlServerFixture fixture)
 
         await using var unit = new UnitOfWork(fixture, _clock);
         var view = await unit.Reader.GetAsync(id, CancellationToken.None);
-        var replayed = await unit.Repository.FindAsync(id, CancellationToken.None);
+        var replayed = await unit.Repository.RehydrateAsync(id, CancellationToken.None);
+        var restored = await unit.Repository.FindAsync(id, CancellationToken.None);
 
         view!.RequestedTerms.Principal.Should().Be(Eur(amount));
         view.DecidedTerms!.Principal.Should().Be(Eur(amount));
@@ -148,6 +151,8 @@ public sealed class LoanApplicationRepositoryTests(SqlServerFixture fixture)
         view.Applicant.MonthlyDebtPayments.Should().Be(Eur(amount));
         replayed!.DecidedTerms!.Principal.Should().Be(Eur(amount));
         replayed.Applicant.Should().Be(applicant);
+        restored!.DecidedTerms!.Principal.Should().Be(Eur(amount));
+        restored.Applicant.Should().Be(applicant);
     }
 
     [Fact]
@@ -173,11 +178,13 @@ public sealed class LoanApplicationRepositoryTests(SqlServerFixture fixture)
 
         await using var unit = new UnitOfWork(fixture, _clock);
         var view = await unit.Reader.GetAsync(id, CancellationToken.None);
-        var replayed = await unit.Repository.FindAsync(id, CancellationToken.None);
+        var replayed = await unit.Repository.RehydrateAsync(id, CancellationToken.None);
+        var restored = await unit.Repository.FindAsync(id, CancellationToken.None);
 
         julian.WithCalendar(CalendarSystem.Iso).Should().Be(sameDayInIso, "the test must name the same day twice");
         view!.Applicant.DateOfBirth.Should().Be(sameDayInIso);
         replayed!.Applicant.DateOfBirth.Should().Be(sameDayInIso);
+        restored!.Applicant.DateOfBirth.Should().Be(sameDayInIso);
     }
 
     [Fact]
@@ -345,7 +352,61 @@ public sealed class LoanApplicationRepositoryTests(SqlServerFixture fixture)
     }
 
     [Fact]
-    public async Task FindAsync_HistoryWithAGap_Throws()
+    public async Task FindAsync_AuditEventAtUnsupportedVersion_LoadsFromTheStateRow()
+    {
+        var id = NewId();
+        var application = NewSubmitted(id);
+        Approve(application);
+        await SaveNewAsync(application);
+        await using (var db = fixture.CreateContext())
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE origination.LoanApplicationEvents SET EventVersion = 2 WHERE StreamId = {id.Value}");
+        }
+
+        await using var unit = new UnitOfWork(fixture, _clock);
+        var restored = await unit.Repository.FindAsync(id, CancellationToken.None);
+        var replay = () => unit.Repository.RehydrateAsync(id, CancellationToken.None);
+
+        restored!.State.Should().Be(LoanApplicationState.Approved);
+        restored.Version.Should().Be(2);
+        restored.UncommittedEvents.Should().BeEmpty();
+        await replay.Should().ThrowAsync<InvalidOperationException>().WithMessage("*no upcaster*");
+    }
+
+    [Fact]
+    public async Task FindAsync_RestoredApplication_AcceptsTheNextCommandAtTheNextStreamVersion()
+    {
+        var id = NewId();
+        var application = NewSubmitted(id);
+        Approve(application);
+        await SaveNewAsync(application);
+
+        await using (var unit = new UnitOfWork(fixture, _clock))
+        {
+            var restored = (await unit.Repository.FindAsync(id, CancellationToken.None))!;
+            Accept(restored);
+            unit.Repository.Update(restored);
+            (await unit.Repository.CommitAsync(id, CancellationToken.None)).IsSuccess.Should().BeTrue();
+        }
+
+        await using var reader = new UnitOfWork(fixture, _clock);
+        var replayed = await reader.Repository.RehydrateAsync(id, CancellationToken.None);
+        var view = await reader.Reader.GetAsync(id, CancellationToken.None);
+        await using var db = fixture.CreateContext();
+        var versions = await db.LoanApplicationEvents.AsNoTracking()
+            .Where(candidate => candidate.StreamId == id)
+            .OrderBy(candidate => candidate.StreamVersion)
+            .Select(candidate => candidate.StreamVersion)
+            .ToListAsync();
+
+        versions.Should().Equal(1, 2, 3);
+        replayed!.State.Should().Be(LoanApplicationState.AcceptedByBorrower);
+        view!.State.Should().Be(LoanApplicationState.AcceptedByBorrower);
+    }
+
+    [Fact]
+    public async Task RehydrateAsync_HistoryWithAGap_Throws()
     {
         var id = NewId();
         var application = NewSubmitted(id);
@@ -358,13 +419,13 @@ public sealed class LoanApplicationRepositoryTests(SqlServerFixture fixture)
         }
 
         await using var unit = new UnitOfWork(fixture, _clock);
-        var act = () => unit.Repository.FindAsync(id, CancellationToken.None);
+        var act = () => unit.Repository.RehydrateAsync(id, CancellationToken.None);
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*history holds 1 events*");
     }
 
     [Fact]
-    public async Task FindAsync_EventStoredAtAnotherVersion_Throws()
+    public async Task RehydrateAsync_EventStoredAtAnotherVersion_Throws()
     {
         var id = NewId();
         await SaveNewAsync(NewSubmitted(id));
@@ -375,13 +436,13 @@ public sealed class LoanApplicationRepositoryTests(SqlServerFixture fixture)
         }
 
         await using var unit = new UnitOfWork(fixture, _clock);
-        var act = () => unit.Repository.FindAsync(id, CancellationToken.None);
+        var act = () => unit.Repository.RehydrateAsync(id, CancellationToken.None);
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*no upcaster*");
     }
 
     [Fact]
-    public async Task FindAsync_PayloadNamingAnotherApplication_Throws()
+    public async Task RehydrateAsync_PayloadNamingAnotherApplication_Throws()
     {
         var id = NewId();
         var other = NewId();
@@ -393,7 +454,7 @@ public sealed class LoanApplicationRepositoryTests(SqlServerFixture fixture)
         }
 
         await using var unit = new UnitOfWork(fixture, _clock);
-        var act = () => unit.Repository.FindAsync(id, CancellationToken.None);
+        var act = () => unit.Repository.RehydrateAsync(id, CancellationToken.None);
 
         await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage($"*holds ApplicationSubmitted for application {other.Value}*");

@@ -19,10 +19,10 @@ namespace Credere.Modules.Origination.Infrastructure;
 /// <see cref="CommitAsync"/> the context holds stale rows, so a retry uses a new scope.
 /// </para>
 /// <para>
-/// An aggregate is rebuilt from its history, because the aggregate has no other way in. The state row is read first, and
-/// only the history up to its stream version is replayed, so a writer that commits in between cannot slip an
-/// unseen event into the aggregate. The tracked state row then carries its <c>RowVersion</c> into the update, which
-/// fails with a <see cref="ConcurrencyConflict"/> if anyone else saved first.
+/// A command loads its aggregate from the current-state row (ADR-0004), so a history the code cannot read, such as
+/// an event at a version with no upcaster, does not block an ordinary write. The tracked state row carries its
+/// <c>RowVersion</c> into the update, which fails with a <see cref="ConcurrencyConflict"/> if anyone else saved first.
+/// <see cref="RehydrateAsync"/> replays the history instead, for audit and rebuilds.
 /// </para>
 /// </remarks>
 internal sealed class LoanApplicationRepository
@@ -46,14 +46,35 @@ internal sealed class LoanApplicationRepository
         _clock = clock;
     }
 
-    /// <summary>Loads an application by replaying its history.</summary>
+    /// <summary>Loads an application for a command from its current-state row, without reading the history.</summary>
+    /// <param name="id">The application id.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The application with no uncommitted events, or <see langword="null"/> when none has that id.</returns>
+    /// <exception cref="InvalidOperationException">The state row is inconsistent.</exception>
+    public async Task<LoanApplication?> FindAsync(LoanApplicationId id, CancellationToken cancellationToken)
+    {
+        var row = await _db.LoanApplications
+            .SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken)
+            .ConfigureAwait(false);
+        return row is null ? null : LoanApplication.Restore(LoanApplicationRowMapper.ToSnapshot(row));
+    }
+
+    /// <summary>
+    /// Rebuilds an application by replaying its history, for audit and rebuilds. The result is not tracked, so it
+    /// cannot be passed to <see cref="Update"/>.
+    /// </summary>
     /// <param name="id">The application id.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The application with no uncommitted events, or <see langword="null"/> when none has that id.</returns>
     /// <exception cref="InvalidOperationException">The stored history is incomplete or inconsistent with the state row.</exception>
-    public async Task<LoanApplication?> FindAsync(LoanApplicationId id, CancellationToken cancellationToken)
+    /// <remarks>
+    /// The state row is read first, and only the history up to its stream version is replayed, so a writer that
+    /// commits in between cannot slip an unseen event into the aggregate.
+    /// </remarks>
+    public async Task<LoanApplication?> RehydrateAsync(LoanApplicationId id, CancellationToken cancellationToken)
     {
         var row = await _db.LoanApplications
+            .AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken)
             .ConfigureAwait(false);
         if (row is null)
