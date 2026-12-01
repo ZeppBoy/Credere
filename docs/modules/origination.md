@@ -3,7 +3,7 @@
 **Project:** `src/Credere.Modules.Origination/`
 **Schema:** `origination`
 **Public contract:** `IOriginationModule`
-**Status:** The contract sections below are Planned (M2). They were written in M2-C1 ([ADR-0011](../adr/0011-m2-module-contracts.md)) and land as code in M2-C2 and later. Today `IOriginationModule` is an empty interface.
+**Status:** Public contracts, the aggregate, and SQL Server persistence are Implemented (M2). Facade wiring is Planned (M2-07). The module contract is recorded in [ADR-0011](../adr/0011-m2-module-contracts.md).
 
 ## Bounded context
 
@@ -106,7 +106,9 @@ public interface IOriginationModule
 }
 ```
 
-All commands carry a `CommandId` for idempotency (handled by the module's receipt table, [ADR-0007](../adr/0007-command-idempotency.md)). A missing application returns `NotFound` from a `Result` method and `null` from a query.
+All commands carry a `CommandId` for idempotency. A missing application returns `NotFound` from a `Result` method and `null` from a query. [ADR-0007](../adr/0007-command-idempotency.md)
+
+The approved command execution policy is Planned (M2-07). The facade stores receipts for successful outcomes and re-evaluates a rejected command when the caller retries with the same ID. Before returning a rejection, the handler checks the receipt again so a concurrent duplicate can return the winning outcome. A concurrency conflict triggers another attempt in a fresh scope, up to three attempts total. If all three attempts conflict, the facade returns `ConcurrencyConflict`.
 
 ### Commands, queries and views
 
@@ -159,7 +161,7 @@ public sealed record ApplicationView(
     Instant SubmittedAt);
 ```
 
-The handler validates a command and returns a `ValidationError` for a bad field: an `Approve` without `FinalTerms`, a `Decline` with them, an empty `Rationale` or `Reason`, a non-positive principal, a `NominalRate` above 100%, or an unknown country code. The command records have no invariants of their own.
+The planned handlers use the existing domain validation. It returns `ValidationError` for invalid input such as an `Approve` without `FinalTerms`, a `Decline` with them, an empty `Rationale` or `Reason`, a non-positive principal, a `NominalRate` above 100%, or an unknown country code. The command records have no invariants of their own.
 
 ### Errors
 
@@ -207,17 +209,25 @@ None in M2. The module may subscribe to `AgentRecommendationProduced` in M6 to a
 
 ## Persistence — `origination` schema
 
-| Table | Purpose |
-|---|---|
-| `LoanApplications` | Current-state row per application; RowVersion for optimistic concurrency. |
-| `LoanApplicationEvents` | Append-only history keyed by `(StreamId, StreamVersion)`. |
-| `Outbox` | Integration events pending dispatch. |
-| `CommandReceipts_SubmitApplication` | Idempotency receipts per handler (one table per handler). |
-| `CommandReceipts_DecideApplication` | " |
-| `CommandReceipts_AcceptTerms` | " |
-| `CommandReceipts_WithdrawApplication` | " |
+`OriginationDbContext` owns the SQL Server schema. Its generated `InitialOrigination` migration creates the module tables. EF Core records migrations in `origination.__EFMigrationsHistory`.
 
-Converters for `Money`, `Percentage`, `LoanTerm`, ids and NodaTime types live in this module's `Infrastructure/` ([open question #8](../open-questions.md), plan decision D1).
+| Table | Key and purpose |
+|---|---|
+| `LoanApplications` | `Id` identifies a current-state row. `StreamVersion` records the applied event position and SQL Server manages `RowVersion` for optimistic concurrency. |
+| `LoanApplicationEvents` | `Id` identifies a history row. `(StreamId, StreamVersion)` is unique, and `StreamId` references `LoanApplications.Id`. |
+| `Outbox` | `Id` is the integration event ID. A filtered index on `OccurredAt` covers rows where `DispatchedAt` is null. |
+| `CommandReceipts_SubmitApplication` | `CommandId` is the primary key. The row stores `ReceivedAt` and `OutcomeJson`. |
+| `CommandReceipts_DecideApplication` | Same receipt layout. |
+| `CommandReceipts_AcceptTerms` | Same receipt layout. |
+| `CommandReceipts_WithdrawApplication` | Same receipt layout. |
+
+History and outbox rows store the event type, `EventVersion` and JSON payload. The repository stages the state, append-only history, integration events and command receipt explicitly and saves them in one transaction. A stale row version or a unique-key conflict returns `ConcurrencyConflict`. [ADR-0004](../adr/0004-append-only-history.md) · [ADR-0005](../adr/0005-transactional-outbox.md)
+
+Command loading restores the aggregate from the tracked state row and carries its row version into the update. The audit and rebuild path replays the untracked history through the stream version observed on the state row. It checks event sequence, payload version and stream identity.
+
+Amounts and nominal rates are stored as exact invariant decimal text in `varchar(32)`. This preserves the values accepted by the domain. Numeric sorting and aggregation in SQL would require a conversion with an explicit supported range and scale. Instants are UTC `datetime2(7)` values at 100 ns precision. Dates of birth use SQL `date`, with non-ISO dates converted to the equivalent ISO day. The converters live in the module's `Infrastructure/`. [Persistence converter decision](../open-questions.md#8-where-do-shared-persistence-converters-live)
+
+The persistence reader lists applications newest first, then by application ID. A null state filter matches all states and an empty one matches none. `SubmittedAfter` is inclusive and `SubmittedBefore` is exclusive. Results return as one unpaged list.
 
 ## Invariants
 
@@ -240,7 +250,7 @@ Credere.Modules.Origination/Application/Queries/
 └── ListApplications/
 ```
 
-Each folder: command or query record, handler, validator, result or view type, test.
+The planned slices use concrete internal handlers and the existing domain validation. Each slice has a command or query contract, a result or view type, and tests.
 
 ## Open items
 
