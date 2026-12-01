@@ -421,6 +421,32 @@ public sealed class OriginationFacadeTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Commands_EmptyCommandId_AreRejectedAndStoreNothing()
+    {
+        // An empty id is the default of a Guid nobody set. Looked up as a receipt key, it would answer a second
+        // submission with the first one's application id.
+        var product = NewProduct();
+        var first = NewSubmit(product) with { CommandId = Guid.Empty };
+        var second = first with { Applicant = first.Applicant with { ApplicantId = Guid.NewGuid() } };
+        var id = await SubmitAsync();
+
+        var results = new[]
+        {
+            (await Module.SubmitAsync(first, CancellationToken.None)).Error,
+            (await Module.SubmitAsync(second, CancellationToken.None)).Error,
+            (await Module.DecideAsync(Approve(id) with { CommandId = Guid.Empty }, CancellationToken.None)).Error,
+            (await Module.AcceptTermsAsync(Accept(id, 1) with { CommandId = Guid.Empty }, CancellationToken.None)).Error,
+            (await Module.WithdrawAsync(Withdraw(id, "No longer needed.") with { CommandId = Guid.Empty }, CancellationToken.None)).Error,
+        };
+
+        results.Should().OnlyContain(error => error is ValidationError);
+        results.Cast<ValidationError>().Should().OnlyContain(error => error.Field == "CommandId");
+        (await ListAsync(product)).Should().BeEmpty();
+        (await Module.GetAsync(id, CancellationToken.None))!.State.Should().Be(LoanApplicationState.Submitted);
+        (await HistoryTypesAsync(id)).Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task Get_UnknownApplication_ReturnsNull()
     {
         (await Module.GetAsync(new LoanApplicationId(Guid.NewGuid()), CancellationToken.None)).Should().BeNull();
