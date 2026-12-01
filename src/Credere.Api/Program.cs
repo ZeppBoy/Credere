@@ -3,8 +3,11 @@ using Credere.Modules.Documents;
 using Credere.Modules.Origination;
 using Credere.Modules.Reporting;
 using Credere.Modules.Servicing;
+using NodaTime;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddSingleton<IClock>(SystemClock.Instance);
 
 builder.Services
     .AddOriginationModule(builder.Configuration)
