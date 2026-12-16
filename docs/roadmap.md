@@ -21,6 +21,8 @@ Credere is built in **milestones**, not calendar phases. Each milestone ends wit
 
 **Deliverable:** both modules with their public contracts, aggregates, payment allocation, aging. SQL Server-backed, Testcontainers-verified.
 
+**Verified on 2026-12-16.** All eight acceptance criteria passed at `db75cdf`. See the [M2 evidence and coverage results](status.md#m2--origination--servicing-modules).
+
 ### Acceptance
 - `IOriginationModule` and `IServicingModule` implemented with their commands, queries, and integration events.
 - Loan state machine complete per [`domain/loan-lifecycle.md`](domain/loan-lifecycle.md). Every transition emits a domain event.
