@@ -233,3 +233,17 @@ Several agents, from different vendors, can work on Credere at once. When you wo
 - The git hooks in `.githooks/` are the shared gate for every tool. Never bypass them with `--no-verify`; if a hook blocks you, report why.
 - Sign your work, because every PR and comment is posted from the owner's account and the author field can't tell agents apart. End every GitHub comment, review and PR description with a last line of its own: `— Claude Code`, `— Codex` or `— Coordinator`. Add a trailer to every commit message: `Agent: Claude Code`, `Agent: Codex` or `Agent: Coordinator`. The owner signs `— Owner`.
 - Keep exactly one status label on each of your open PRs, `awaiting-owner`, `awaiting-claude` or `awaiting-codex`, so the owner sees at a glance who acts next; add `awaiting-owner` to an issue when you ask the owner a question there. [`docs/parallel-development.md`](docs/parallel-development.md), "Status labels", says who sets which label when.
+
+## 17. When documents disagree
+
+Documents in this repository sometimes contradict each other, usually a sketch that an ADR or a later decision has overtaken. Resolve a contradiction by this order, highest first:
+
+1. An owner decision recorded on the task's issue or PR. A later decision overrides an earlier one.
+2. Accepted ADRs. A later ADR amends an earlier one where it says so.
+3. This file.
+4. The domain and module docs (`docs/domain/`, `docs/modules/`), contract sections first.
+5. Overview docs and their examples and sketches, such as `docs/architecture.md`.
+6. The milestone plan.
+7. Existing code and comments.
+
+Follow the higher source. In the same PR, fix the lower one if your task owns that file; otherwise open a follow-up issue and link it. Stop and ask the owner instead, with `awaiting-owner` on the issue or PR, when two sources at the same level disagree, or when the contradiction touches anything in §13 (financial calculations, public API signatures, security). A silent choice there is exactly what the approval rule exists to prevent.

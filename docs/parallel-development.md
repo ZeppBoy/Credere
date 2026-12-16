@@ -64,7 +64,7 @@ Reads `CLAUDE.md`, which imports `AGENTS.md`, loads `.claude/rules/` by path, an
 
 ### Codex
 
-Codex reads `AGENTS.md` only. AGENTS.md §13–§16 therefore hold everything it must follow, and §15 points it to the `.claude/rules/` files. `.codex/config.toml` (workspace-write sandbox with network, on-request approvals, high reasoning effort) and `.codex/rules/credere.rules` (the command allow, prompt and forbid lists) load only when the project is trusted:
+Codex reads `AGENTS.md` only. AGENTS.md §13–§17 therefore hold everything it must follow, and §15 points it to the `.claude/rules/` files. `.codex/config.toml` (workspace-write sandbox with network, on-request approvals, high reasoning effort) and `.codex/rules/credere.rules` (the command allow, prompt and forbid lists) load only when the project is trusted:
 
 - Each worktree is a separate path. In a new worktree session, run `/status` and check that the sandbox is `workspace-write`. If it is not, the worktree isn't trusted: trust it when Codex asks, or add it under `[projects."<path>"]` with `trust_level = "trusted"` in `~/.codex/config.toml`.
 - A linked worktree keeps its git metadata in the main clone's `.git/`, outside the worktree. If `git commit` fails with a permission error in the sandbox, add that directory to the writable roots in `~/.codex/config.toml` (user level, because the path is machine-specific):
@@ -128,6 +128,8 @@ The owner's views:
 | Start or continue Codex | `repo:ZeppBoy/Credere is:open label:awaiting-codex` and `repo:ZeppBoy/Credere is:issue is:open label:ready label:lane:codex` |
 
 From a terminal: `gh search issues --repo ZeppBoy/Credere --state open --label awaiting-owner` (issues and PRs).
+
+`python3 scripts/flow_metrics.py --days 7` reads the label history and reports where PR time went: hours under each status label, open time with no label, open-to-merge time and the longest waits. Use it to see whether the owner, an agent or a missing label holds work up before changing the process.
 
 The session prompts live in [`prompts/`](prompts/): [`implementer.md`](prompts/implementer.md) for both implementers, and [`coordinator.md`](prompts/coordinator.md) for the coordinator.
 
@@ -196,7 +198,7 @@ It then either continues only within its own paths or stops. It never works arou
 
 ## Task brief template
 
-The coordinator gives each implementer a brief like this, filled in from the plan. The brief is also the issue body.
+Each task's issue body is a brief like this. `python3 scripts/plan_issues.py docs/plans/m<n>.md` writes it from the plan, including the "Read first" list: the docs the task owns or names, the ADRs it cites, the docs settled by the contract tasks it depends on in the same lane, and the area rules in `.claude/rules/` whose paths match its owned paths. That list is the minimum context to load; an implementer reads further only when the task needs it, which keeps long sessions clear.
 
 ```markdown
 ## M1-05: Actual/Actual (ISDA)
@@ -205,6 +207,11 @@ Milestone plan: docs/plans/m1.md · Depends on: M1-04 (merged) · Gates: none
 
 ### Goal
 `ActActIsda : DayCountConvention` per docs/domain/day-counts.md §1.
+
+### Read first
+- `docs/plans/m1.md`, the row for M1-05
+- `docs/domain/day-counts.md`, section "1. Actual/Actual (ISDA)"
+- `.claude/rules/financial-math.md`, `.claude/rules/testing.md` (area rules, AGENTS.md §15)
 
 ### Owned paths
 - src/Credere.Core/DayCounts/ActActIsda.cs
