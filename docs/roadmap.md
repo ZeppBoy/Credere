@@ -42,7 +42,7 @@ Credere is built in **milestones**, not calendar phases. Each milestone ends wit
 - Agreement PDF auto-generated on `LoanDisbursed`.
 - Documents stored as Mongo blobs with SQL metadata rows; retrieval endpoint streams the PDF with correct `Content-Type`.
 - Next.js banker UI routes implemented per [`frontend.md`](frontend.md) §Routes (M3 column).
-- NextAuth + local IdentityServer JWT flow working.
+- NextAuth + local OpenIddict JWT flow working ([ADR-0014](adr/0014-m3-api-auth.md); the wire contract is [`api.md`](api.md)).
 - Playwright E2E test: open application → approve → see loan → see agreement PDF → record payment → see receipt.
 - Verify.Xunit snapshots of generated PDFs (via text extraction) lock the layout.
 
