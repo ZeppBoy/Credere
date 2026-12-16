@@ -1,6 +1,6 @@
 # Status
 
-**Last reviewed:** 2026-11-30 (M2 progress)
+**Last reviewed:** 2026-12-16 (M2 close-out)
 
 Statuses:
 - **Planned** — in the roadmap, not implemented.
@@ -22,28 +22,43 @@ Statuses:
 | Schedule generators (annuity, differentiated, bullet) | Verified |
 | APRC calculator (`EuCcdAnnexIII`, solver, `AprcCalculator`) | Verified |
 | Integration-event and command abstractions in `Credere.Shared` | Verified |
-| Outbox and receipt rows, idempotency receipts | Planned (M2, module infrastructure) |
+| Outbox and receipt rows, idempotency receipts | Verified in [M2 module infrastructure](#m2--origination--servicing-modules) |
 | Coverage (`coverlet.collector`) and mutation (Stryker.NET) tooling | Implemented |
 | `Credere.Core` quality gates, measured on `f2afc82` (2026-11-25) | Core line coverage 98.92% (target ≥90%), Shared line coverage 100% (≥90%), Core mutation score 89.47% (≥80%). The APRC files score 87.12% against the plan's 85% target (#62, closed by #79). |
 
 ## M2 — Origination + Servicing modules
 
-The solution suite passed all 1,258 tests, including seven architecture tests, on `main` at `0fdd0ee`. [Tested commit](https://github.com/ZeppBoy/Credere/commit/0fdd0eeefbc48d16c3a55ec255f1df976d6fffa5)
+All eight [roadmap criteria](roadmap.md#m2--origination--servicing-modules) passed on [`db75cdf`](https://github.com/ZeppBoy/Credere/commit/db75cdf56ee82716d4eaf406923ec232afe54f21). The solution built with zero warnings, all 1,556 tests passed with none skipped, and formatting was clean.
 
-A separate restore against the current NuGet advisory snapshot reported NU1902 and NU1903 failures. [Dependency follow-up #105](https://github.com/ZeppBoy/Credere/issues/105)
+### Acceptance evidence
 
-| Area | Status |
+| Criterion | Evidence |
 |---|---|
-| Origination and Servicing facade interfaces, commands, queries, and versioned integration events | Implemented ([M2-C2](https://github.com/ZeppBoy/Credere/pull/84)) |
-| EF Core migration tooling and persistence test project wiring | Implemented ([M2-C3](https://github.com/ZeppBoy/Credere/pull/86)) |
-| `LoanApplication` aggregate, including underwriting decisions, versioned terms acceptance, withdrawal, and history replay | Verified ([M2-01](https://github.com/ZeppBoy/Credere/pull/90)) |
-| Payment allocation waterfall | Verified against the approved reference cases and property tests ([M2-02](https://github.com/ZeppBoy/Credere/pull/88)) |
-| Interest accrual and dated payoff calculations | Verified against the approved reference cases and property tests ([M2-03](https://github.com/ZeppBoy/Credere/pull/89)) |
-| `Loan` aggregate and lifecycle, including disbursement, activation, aging, payments, payoff, terminal transitions, and history replay | Verified ([M2-04](https://github.com/ZeppBoy/Credere/pull/96)) |
-| Aggregate restoration from current-state snapshots for Origination and Servicing | Verified by aggregate tests ([Origination #102](https://github.com/ZeppBoy/Credere/pull/102), [Servicing #103](https://github.com/ZeppBoy/Credere/pull/103)) |
-| SQL Server schemas, migrations, append-only history, outbox, and per-handler receipts | Planned ([M2-05](https://github.com/ZeppBoy/Credere/issues/72), [M2-06](https://github.com/ZeppBoy/Credere/issues/73)) |
-| Facade implementations and the persisted disbursement handoff | Planned ([M2-07](https://github.com/ZeppBoy/Credere/issues/74), [M2-08](https://github.com/ZeppBoy/Credere/issues/75), [M2-09](https://github.com/ZeppBoy/Credere/issues/76)) |
-| End-to-end SQL Server verification from application submission through payoff | Planned ([M2-09](https://github.com/ZeppBoy/Credere/issues/76)) |
+| Facades and contracts | Verified the [versioned event contracts](https://github.com/ZeppBoy/Credere/pull/84) and the commands and queries exposed by [Origination](https://github.com/ZeppBoy/Credere/pull/111) and [Servicing](https://github.com/ZeppBoy/Credere/pull/110). |
+| Loan lifecycle | [Loan tests](../tests/Credere.Modules.Servicing.Tests/Domain/Loan/) verify events for activation, aging, cures, payments, payoff and terminal transitions, plus invalid commands, no-ops and replay against the [transition table](domain/loan-lifecycle.md#transition-table). |
+| Payment allocation | All 12 [D2 reference cases](../tests/Credere.Modules.Servicing.Tests/Domain/PaymentAllocation/PaymentAllocationWaterfallTests.cs) and the waterfall properties passed. The owner approved [PA-01 through PA-10](https://github.com/ZeppBoy/Credere/pull/88#issuecomment-7168690893) and [PA-11 and PA-12](https://github.com/ZeppBoy/Credere/pull/88#issuecomment-7169052771). |
+| SQL Server persistence | [Origination](https://github.com/ZeppBoy/Credere/pull/95) and [Servicing](https://github.com/ZeppBoy/Credere/pull/99) migration and repository tests verified separate schemas, `RowVersion` on aggregate state and rejection of stale writes. |
+| Transactional history | [Application](../tests/Credere.Modules.Origination.Tests/Infrastructure/LoanApplicationRepositoryTests.cs) and [loan](../tests/Credere.Modules.Servicing.Tests/Infrastructure/ServicingRepositoryTests.cs) tests verified history appends, replay, restoration from current state and rollback on receipt conflicts. |
+| Idempotency | [Origination](../tests/Credere.Modules.Origination.Tests/Application/OriginationFacadeTests.cs) and [Servicing](../tests/Credere.Modules.Servicing.Tests/Application/ServicingModuleTests.cs) exercised concurrent retries. Successful commands store per-handler receipts. Replaying acceptance and retrying commands after payoff left both outboxes and ledgers unchanged. |
+| End-to-end SQL Server flow | [LoanLifecycleTests](../tests/Credere.Integration.Tests/M2/LoanLifecycleTests.cs) submitted and approved an application, accepted terms, delivered the persisted event, disbursed and activated one loan, applied aging, recorded two payments, cured the loan and verified a zero balance at payoff. |
+| Module isolation | All seven [architecture tests](../tests/Credere.ArchitectureTests/ModuleBoundaryTests.cs) passed, including the dependency checks for all five modules. |
+
+The [Origination aggregate](https://github.com/ZeppBoy/Credere/pull/90) also passed withdrawal and underwriting tests. [Accrual and payoff](https://github.com/ZeppBoy/Credere/pull/89) passed the owner-approved reference cases and property tests. The integration test delivers the committed `ApplicationAccepted` event through a test host under [ADR-0011](adr/0011-m2-module-contracts.md). The general outbox dispatcher remains planned for M4.
+
+### Quality gates
+
+[Coverlet](adr/0010-coverage-tool-coverlet-collector.md) measured each project with its own tests. Each module layer cleared 85% without adding hits from the end-to-end suite. Counts use distinct executable source lines per file.
+
+| Code | Lines covered | Coverage | Target |
+|---|---:|---:|---:|
+| Origination Application | 332 / 332 | 100.00% | ≥85% |
+| Origination Domain | 335 / 339 | 98.82% | ≥85% |
+| Servicing Application | 420 / 468 | 89.74% | ≥85% |
+| Servicing Domain | 715 / 742 | 96.36% | ≥85% |
+| Core | 1,017 / 1,028 | 98.93% | ≥90% |
+| Shared | 6 / 6 | 100.00% | ≥90% |
+
+Stryker.NET measured **89.47%** for Core against the 80% target. Of 741 scored mutants, 654 were killed, 9 timed out, 74 survived and 4 had no coverage. The APRC subset scored **87.12%** against the [M1 plan](plans/m1.md) target of 85%.
 
 ## M3 — Documents module + Banker UI
 
