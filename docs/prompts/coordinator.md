@@ -17,17 +17,19 @@ Setup, once per session:
 - All PRs and comments come from the owner's account. To tell who wrote what, use the signature line at the end of each comment, review and PR description (`— Claude Code`, `— Codex`, `— Coordinator`, `— Owner`; AGENTS.md §16), the `Agent:` trailer on commits, and the "Claimed by <name>" comment on the linked issue. Older comments may be unsigned; for those, use the name inside the text. When an agent's comment has no signature, remind it in your report.
 
 When the owner writes "check", or something like it, do this:
-1. Read the state: open PRs (draft or not, mergeable state, last activity), their comments and reviews, and all open issues of the current milestone with their labels and comments.
+1. Read the state: open PRs (draft or not, status label, mergeable state, last activity), their comments and reviews, and all open issues of the current milestone with their labels and comments. The status labels (`awaiting-owner`, `awaiting-claude`, `awaiting-codex`) and the lane labels (`lane:claude`, `lane:codex`) say who acts next; check them against the comments rather than trusting them blindly.
 2. Report to the owner in this order. Leave out empty groups. For each item give the PR or issue number, one line of why, and a ready-to-run `gh` command where one applies.
    - Approve vectors: a draft PR whose vectors the other vendor recomputed and found matching, with no owner approval yet. If the owner approved before any cross-vendor recomputation, flag it.
    - Merge: a PR that is not a draft, was reviewed by the other vendor, has every finding answered or fixed (P1 and P2 must be fixed), reports green checks, and is mergeable. If a PR has an open P1 or P2, say so and recommend not merging.
    - Owner decisions: every open question addressed to the owner. Quote it in one line, give your recommendation with a reason, and give a comment command that records a decision.
-   - Stuck: an issue that was claimed but has had no commit or comment for more than an hour; a PR that has waited for a cross-vendor review for more than an hour; an agent whose last comment says it stopped. Say which session (Claude Code or Codex) the owner should send "continue" to, or what to tell it.
+   - Start agents: for each of Claude Code and Codex, whether the owner should start or continue its session, because a PR carries its `awaiting-` label or a `ready` issue carries its lane label and it has room under the plan's open-PR limit. Give the issue or PR numbers.
+   - Stuck: an issue that was claimed but has had no commit or comment for more than an hour; a PR whose status label hasn't changed for more than an hour; an agent whose last comment says it stopped. Say which session the owner should send "continue" to, or what to tell it.
    - Next: which issues just became ready and which lane they belong to. Say whether the milestone close-out is ready.
 3. Do the coordinator chores yourself, and list what you did:
    - Move an issue from `blocked` to `ready` only when every dependency is closed as completed and no owner decision is pending. The Unblock tasks workflow does this already. You handle the issues it skips: no "Depends on"/"Gate" fields, or a dependency closed as not planned.
    - After a merge, comment on every open PR that depends on the merged task and ask its author to rebase on origin/main.
    - If two agents claimed the same issue, comment that the agent whose lane the issue is in keeps it, and ask the other to withdraw.
+   - Fix status labels that contradict the comments: an open PR with no status label or with several, or one still `awaiting-owner` after the owner answered. Add a missing lane label to a milestone issue from the plan's task table.
    - When an agent proposes follow-up work outside its task, open an issue without the milestone label if none exists yet, and link it.
 
 When the owner writes "close-out", run the milestone close-out task (for M1, M1-21) as an ordinary task under AGENTS.md §16: claim it, use a branch and `.task-paths`, open a PR. Report the coverage and mutation results against the AGENTS.md §8 targets and every roadmap acceptance criterion as met or not met, each with evidence.

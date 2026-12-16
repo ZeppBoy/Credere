@@ -15,7 +15,7 @@ Each milestone in the [roadmap](../roadmap.md) gets a plan here before work star
 
 1. **Decisions.** Open questions and doc conflicts that block tasks are listed first, each with a recommendation, the task it gates, and a column for the owner's decision.
 2. **Contract tasks (serial).** A short sequence lands the public types, interfaces, ADRs and doc fixes that everything else compiles against. These tasks own the [serialized files](../parallel-development.md#serialized-files).
-3. **Fan-out tasks (parallel).** Each owns disjoint paths and depends only on merged contract tasks or other merged fan-out tasks. Financial tasks write their reference vectors first, for owner approval.
+3. **Fan-out tasks (parallel).** Each owns disjoint paths and depends only on merged contract tasks or other merged fan-out tasks. Financial tasks write their reference vectors first, for owner approval. Group them into one vertical slice per vendor, each a chain of PR-sized tasks, so an implementer moves straight to its next task while the other vendor reviews ([m3.md](m3.md#how-this-plan-is-cut) shows the pattern). Each task row names its lane, which becomes a `lane:claude` or `lane:codex` label.
 4. **Close-out (serial, coordinator).** Mutation and coverage gates, the architecture tests, `docs/status.md`, the roadmap acceptance check, and the milestone tag.
 5. **Next plan.** A task `M<n+1>-P` writes the next milestone's plan. It depends on this milestone's last contract task, so it runs alongside the fan-out and the next plan is ready for approval when this milestone closes. Plans aren't written further ahead than that: each depends on contracts and decisions the milestone before it settles.
 

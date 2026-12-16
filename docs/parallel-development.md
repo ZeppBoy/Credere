@@ -101,10 +101,33 @@ An implementer doesn't have to stop at each gate. Given a lane (a list of tasks 
 
 1. On its own open PRs: implement when the owner has approved the vectors; address review comments.
 2. On the other vendor's PRs that wait for review: recompute the vectors independently or review the code, and comment. It never changes their files.
-3. Otherwise, with fewer than two open PRs of its own, it claims the next `ready` task in its lane (or any `ready` task when the lane has none), starts a fresh branch from `origin/main` in its worktree, rewrites `.task-paths` for the new task, writes the vectors first and opens a draft PR.
+3. Otherwise, with fewer open PRs of its own than the milestone plan's limit (two unless the plan sets another), it claims the next `ready` task in its lane (or any `ready` task when the lane has none), starts a fresh branch from `origin/main` in its worktree, rewrites `.task-paths` for the new task, writes the vectors first and opens a draft PR. When the next task in its lane is blocked only by its own open PR, it may start that task stacked on the open PR (see below).
 4. When nothing is actionable, it posts a short status comment on its open PRs and stops.
 
-The limit of two open PRs keeps unreviewed work and rebases small. Every gate stays in place: vectors before code, cross-vendor checks, the hooks, and the owner's merge. A long session loses detail as its context fills, so the implementer writes a handoff comment on its current PR after every three tasks, and the next task starts in a fresh session.
+The open-PR limit keeps unreviewed work and rebases small. A plan raises it only for milestones without financial calculations. Every gate stays in place: vectors before code, cross-vendor checks, the hooks, and the owner's merge. A long session loses detail as its context fills, so the implementer writes a handoff comment on its current PR after every three tasks, and the next task starts in a fresh session.
+
+**Stacked tasks.** If the next task in an implementer's lane depends only on its own open PR, the implementer may claim it before that PR merges: it branches from the open PR's branch, opens a draft PR whose description starts with "Stacked on #<n>", and rebases onto `origin/main` once #<n> merges. At most one stacked PR at a time, and never on another agent's PR, so a review change costs one rebase, not a chain of them.
+
+### Status labels
+
+Every open PR carries exactly one status label that names who acts next. An issue carries `awaiting-owner` while it holds an open question for the owner.
+
+| Label | Means | Set by |
+|---|---|---|
+| `awaiting-claude` / `awaiting-codex` | That agent must act: recompute vectors, review, re-review, or address findings | The author when a PR needs the other vendor's recomputation or review; a reviewer who leaves findings for the author |
+| `awaiting-owner` | The owner must act: approve vectors, answer a question, or merge | A reviewer whose recomputation matched or whose review has no open P1/P2; any agent that asks the owner a question |
+
+The agent that acts next replaces the label when it finishes: the author removes `awaiting-owner` once "Vectors approved" or an answer appears, and sets the reviewer's label again after fixing findings. When an agent stops (step 4 above), each of its open PRs has exactly one status label. Issues also carry `lane:claude` or `lane:codex` from the plan, so a `ready` issue shows which agent to start.
+
+The owner's views:
+
+| What | GitHub search |
+|---|---|
+| Waiting for the owner | `repo:ZeppBoy/Credere is:open label:awaiting-owner` |
+| Start or continue Claude Code | `repo:ZeppBoy/Credere is:open label:awaiting-claude` and `repo:ZeppBoy/Credere is:issue is:open label:ready label:lane:claude` |
+| Start or continue Codex | `repo:ZeppBoy/Credere is:open label:awaiting-codex` and `repo:ZeppBoy/Credere is:issue is:open label:ready label:lane:codex` |
+
+From a terminal: `gh search issues --repo ZeppBoy/Credere --state open --label awaiting-owner` (issues and PRs).
 
 The session prompts live in [`prompts/`](prompts/): [`implementer.md`](prompts/implementer.md) for both implementers, and [`coordinator.md`](prompts/coordinator.md) for the coordinator.
 
