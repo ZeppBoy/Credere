@@ -203,6 +203,26 @@ Events live in `src/Credere.Modules.Origination/IntegrationEvents/`. Every event
 
 `ApplicationDecided` is no longer the handoff event. Servicing starts from `ApplicationAccepted`, so a disbursement never begins from an approval the borrower has not accepted.
 
+### Accepted inputs for Documents
+
+**Planned (M3).** Keep `ApplicationAccepted` v1 unchanged. The [committed reader](../architecture.md#7-outbox-and-dispatch) and the following projection belong to `IOriginationModule`. The projection is a private delivery input for the host. It is never an additional public integration event or an HTTP application lookup.
+
+```csharp
+// Contracts/AcceptedPartySnapshot.cs
+public sealed record AcceptedPartySnapshot(
+    LoanApplicationId ApplicationId, int TermsVersion, Instant AcceptedAt,
+    ProductCode Product, DecidedTerms AcceptedTerms, string BorrowerName);
+
+// IOriginationModule
+ICommittedOutboxReader<ApplicationAccepted> AcceptedApplications { get; }
+Task<Result<AcceptedPartySnapshot, DomainError>> GetAcceptedPartyAsync(
+    LoanApplicationId id, int termsVersion, CancellationToken cancellationToken);
+```
+
+Build the projection from the committed acceptance and the immutable applicant name supplied at submission, keyed by application and accepted version. Read the original history within Origination. Expose only the name from the applicant snapshot. Never include income, debt, birth date or the decision rationale. Return `NotFound` for absent acceptance and `StaleTermsVersion` for a different version. Never substitute current applicant details.
+
+The host uses `ApplicationAccepted` alone for [intent registration](servicing.md#handoff-from-origination). For a later disbursement it uses `SourceReference` as the application id value and requires the exact version. [Disclosure provenance](documents.md#snapshot-ownership) remains open on #121. M2's `DecidedTerms` contains no disclosed APRC.
+
 ## Integration events consumed
 
 None in M2. The module may subscribe to `AgentRecommendationProduced` in M6 to attach AI credit recommendations to an application (handled by a cross-cutting observer rather than inside Origination's domain).
