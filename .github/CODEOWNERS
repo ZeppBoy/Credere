@@ -1,0 +1,53 @@
+# Changes to these paths need the owner's review before they merge (AGENTS.md §13). Everything
+# else merges once CI passes and an agent from the other vendor approves it (AGENTS.md §16).
+# The main ruleset requires code-owner review, so GitHub, not the agents, enforces this list.
+# Later lines take precedence; every line has the same owner, so order doesn't matter here.
+
+# Financial calculations, their reference vectors and their specification
+/src/Credere.Core/                  @ZeppBoy
+/tests/Credere.Core.Tests/          @ZeppBoy
+*Interest*                          @ZeppBoy
+*Accru*                             @ZeppBoy
+*Payoff*                            @ZeppBoy
+*DayCount*                          @ZeppBoy
+*Aprc*                              @ZeppBoy
+*Schedule*                          @ZeppBoy
+*Allocation*                        @ZeppBoy
+*Ifrs9*                             @ZeppBoy
+/docs/domain/                       @ZeppBoy
+
+# Public contracts: module facades and events, the HTTP API, and the docs that define them
+Contracts/                          @ZeppBoy
+/docs/modules/                      @ZeppBoy
+/docs/api.md                        @ZeppBoy
+/docs/openapi/                      @ZeppBoy
+
+# Security and compliance
+*Auth*                              @ZeppBoy
+*auth*                              @ZeppBoy
+*Security*                          @ZeppBoy
+
+# Module boundaries and dependencies
+*.csproj                            @ZeppBoy
+/Credere.slnx                       @ZeppBoy
+/Directory.Build.props              @ZeppBoy
+/Directory.Packages.props           @ZeppBoy
+/tests/Credere.ArchitectureTests/   @ZeppBoy
+/docs/architecture.md               @ZeppBoy
+/web/package.json                   @ZeppBoy
+/web/pnpm-lock.yaml                 @ZeppBoy
+
+# Decisions and plans
+/docs/adr/                          @ZeppBoy
+/docs/plans/                        @ZeppBoy
+/docs/roadmap.md                    @ZeppBoy
+
+# Agent instructions, configuration and automation
+/AGENTS.md                          @ZeppBoy
+/CLAUDE.md                          @ZeppBoy
+/CONTRIBUTING.md                    @ZeppBoy
+/.claude/                           @ZeppBoy
+/.codex/                            @ZeppBoy
+/.githooks/                         @ZeppBoy
+/.github/                           @ZeppBoy
+/scripts/                           @ZeppBoy

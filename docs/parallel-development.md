@@ -18,9 +18,9 @@ This document describes how two or more AI coding agents (Claude Code and Codex,
 
 | Role | Who | Does | Does not |
 |---|---|---|---|
-| **Owner** | Human | Decides open questions. Approves plans, reference vectors and PRs. Merges. | — |
-| **Coordinator** | The owner, or one agent session in the main checkout | Creates and labels task issues. Moves gated issues to `ready` once the owner decides; the `Unblock tasks` workflow moves the rest. Tells open PRs to rebase. Updates `docs/status.md`. Runs each milestone's close-out task. | Implement a task while also coordinating. |
-| **Implementer** | 2–3 agent sessions, each in its own worktree | Claims one `ready` task, implements it inside the task's owned paths, opens a PR. | Edit paths it doesn't own, merge, or push to `main`. |
+| **Owner** | Human | Decides open questions. Approves plans, reference vectors without a published source, and PRs that change CODEOWNERS paths. | Merge by hand: GitHub merges once the checks pass. |
+| **Coordinator** | The owner, or one agent session in the main checkout | Watches the flow and fixes labels. The `Plan issues` workflow creates the task issues, and the `Review status` and `Unblock tasks` workflows move them to `ready` after the owner's decisions and the merges; the coordinator handles what they skip. Tells open PRs to rebase. Updates `docs/status.md`. Runs each milestone's close-out task. | Implement a task while also coordinating. |
+| **Implementer** | 2–3 agent sessions, each in its own worktree | Claims one `ready` task, implements it inside the task's owned paths, opens a PR and turns on auto-merge. Opens follow-up issues. | Edit paths it doesn't own, merge by hand, or push to `main`. |
 | **Reviewer** | An agent session from the other vendor than the PR's author, often the other implementer between tasks | Reviews PRs that are ready (`/code-review` in Claude Code, `/review` in Codex). Recomputes reference vectors independently before the owner sees them. | Fix the code it reviews in the same PR, or review work from its own vendor. |
 
 **Concurrency:** use at most three implementers. More than that mostly produces PRs waiting for review and rebases after every merge. The default is two implementers from different vendors, one Claude Code and one Codex, each reviewing the other's work between its own tasks. Give the critical-path lane to one of them and the most formula-driven lane (day counts, then rates) to the other.
@@ -60,7 +60,7 @@ The Air plugin is bundled with Rider 2026.3. Rider detects Claude Code and Codex
 
 ### Claude Code
 
-Reads `CLAUDE.md`, which imports `AGENTS.md`, loads `.claude/rules/` by path, and is guarded by `.claude/settings.json`. Nothing else to set up.
+Reads `CLAUDE.md`, which imports `AGENTS.md`, loads `.claude/rules/` by path, and is guarded by `.claude/settings.json`. Its SessionStart hook switches the session to the agents' GitHub identity when the machine has one ([Agent identity](#agent-identity)). Nothing else to set up.
 
 ### Codex
 
@@ -89,22 +89,35 @@ An implementer works through these steps:
 
 1. **Find work.** List the ready tasks with `gh issue list --label m1 --label ready`. Take the one nearest the front of the plan's critical path.
 2. **Claim it.** Check that the issue is still `ready` (`gh issue view <n>`). Then run `gh issue edit <n> --remove-label ready --add-label claimed` and `gh issue comment <n> --body "Claimed by <tool>, worktree <name>"`. The `claimed` label is the lock: never start an issue that has it. Then set up the worktree, including `.task-paths` ([Setting up a worktree](#setting-up-a-worktree)).
-3. **Write reference vectors first** (financial tasks only). Commit the reference test data and its citations before any implementation. Push, and open a draft PR (`gh pr create --draft`, with `Closes #<n>` in the body). Comment `Vectors ready for review`. A reviewer from the other vendor recomputes the vectors independently, and the owner approves them on the PR. Only then is the implementation written. This is the order `.claude/rules/financial-math.md` requires, so reference values can't be fitted to the code.
+3. **Write reference vectors first** (financial tasks only). Commit the reference test data and its citations before any implementation. Push, and open a draft PR (`gh pr create --draft`, with `Closes #<n>` in the body). Comment `Vectors ready for review`. A reviewer from the other vendor recomputes the vectors independently. If every vector cites a published source (a worked example from a regulator, central bank or standard, or the published formula it is computed from, with the section) and the recomputation matches exactly, the reviewer comments `Vectors verified` and the author implements; the owner sees the vectors with the code, because financial code needs the owner's approval before it merges. If any vector has no published source, or the recomputation differs, the reviewer sets `awaiting-owner` and the author waits for the owner's `Vectors approved`. Only then is the implementation written. This is the order `.claude/rules/financial-math.md` requires, so reference values can't be fitted to the code.
 4. **Implement** inside the task's owned paths, with Conventional Commits. For non-financial tasks, open the draft PR at the first push.
 5. **Rebase and check.** Rebase on `origin/main`, then run the [checks](#checks).
-6. **Ask for review.** Complete the [PR description](#pr-description-template), run `gh pr ready <n>`, and move the issue from `claimed` to `in-review`.
-7. **After the merge,** the `Unblock tasks` workflow (`.github/workflows/unblock-tasks.yml`) moves every `blocked` issue whose dependencies are all closed as completed, and whose gate is `—`, to `ready`. It reads the `Depends on:` and `Gate:` fields from the first line of the issue body, so keep that line in the brief format. A gated issue moves when the owner edits its gate to `—` or moves it by hand; an issue without both fields, or one that depends on a task closed as not planned, is left for the coordinator. The coordinator also comments on open PRs that depend on the merged task, so their authors rebase.
+6. **Ask for review.** Complete the [PR description](#pr-description-template), run `gh pr ready <n>`, move the issue from `claimed` to `in-review`, and turn on auto-merge ([Merging](#merging)).
+7. **After the merge,** the `Unblock tasks` workflow (`.github/workflows/unblock-tasks.yml`) moves every `blocked` issue whose dependencies are all closed as completed, and whose gate is `—`, to `ready`. It reads the `Depends on:` and `Gate:` fields from the first line of the issue body, so keep that line in the brief format. A gated issue moves when the owner comments a decision on it, a line starting with `Decision` (the `Review status` workflow then sets its gate to `—`; write `Partial decision` to answer without clearing it), or when the owner edits the gate or moves the issue by hand; an issue without both fields, or one that depends on a task closed as not planned, is left for the coordinator. The coordinator also comments on open PRs that depend on the merged task, so their authors rebase.
+
+### Agent identity
+
+The agents push, open PRs and comment as the machine account `credere-bot`, so GitHub can tell the owner's approvals from theirs and enforce `.github/CODEOWNERS`. The owner's own terminal and browser stay signed in as the owner. `credere-bot` is a collaborator with write access: it can't change settings or rulesets, and its classic token (`repo` and `read:org`, no `workflow`) can't change `.github/workflows/`.
+
+Once per machine, after the owner has stored the bot's token (in the macOS Keychain as `credere-agents-gh`, or ready to paste):
+
+1. Run `scripts/setup-agent-identity.sh` (in Git Bash on Windows). It signs `gh` in as `credere-bot` in a configuration of its own, `~/.config/gh-credere-bot`, and checks the account's access.
+2. Claude Code: start a new session. `.claude/hooks/agent-identity.sh` points `gh` and `git push` at that configuration for the session.
+3. Codex: add the `[shell_environment_policy.set]` lines the script prints to `~/.codex/config.toml`, then start a new session.
+4. Check from the agent: `gh api user -q .login` prints `credere-bot`.
+
+A machine without this setup keeps working as before, under the owner's account; the signatures still tell the agents apart. Renew the token before it expires and run the script again.
 
 ### Working continuously
 
 An implementer doesn't have to stop at each gate. Given a lane (a list of tasks in the milestone plan), it loops:
 
-1. On its own open PRs: implement when the owner has approved the vectors; address review comments.
+1. On its own open PRs: implement once the vectors are verified or approved; address review comments.
 2. On the other vendor's PRs that wait for review: recompute the vectors independently or review the code, and comment. It never changes their files.
 3. Otherwise, with fewer open PRs of its own than the milestone plan's limit (two unless the plan sets another), it claims the next `ready` task in its lane (or any `ready` task when the lane has none), starts a fresh branch from `origin/main` in its worktree, rewrites `.task-paths` for the new task, writes the vectors first and opens a draft PR. When the next task in its lane is blocked only by its own open PR, it may start that task stacked on the open PR (see below).
 4. When nothing is actionable, it posts a short status comment on its open PRs and stops.
 
-The open-PR limit keeps unreviewed work and rebases small. A plan raises it only for milestones without financial calculations. Every gate stays in place: vectors before code, cross-vendor checks, the hooks, and the owner's merge. A long session loses detail as its context fills, so the implementer writes a handoff comment on its current PR after every three tasks, and the next task starts in a fresh session.
+The open-PR limit keeps unreviewed work and rebases small. A plan raises it only for milestones without financial calculations. Every gate stays in place: vectors before code, cross-vendor checks, the hooks, CI, and the owner's approval of the CODEOWNERS paths. A long session loses detail as its context fills, so the implementer writes a handoff comment on its current PR after every three tasks, and the next task starts in a fresh session.
 
 **Stacked tasks.** If the next task in an implementer's lane depends only on its own open PR, the implementer may claim it before that PR merges: it branches from the open PR's branch, opens a draft PR whose description starts with "Stacked on #<n>", and rebases onto `origin/main` once #<n> merges. At most one stacked PR at a time, and never on another agent's PR, so a review change costs one rebase, not a chain of them.
 
@@ -115,9 +128,9 @@ Every open PR carries exactly one status label that names who acts next. An issu
 | Label | Means | Set by |
 |---|---|---|
 | `awaiting-claude` / `awaiting-codex` | That agent must act: recompute vectors, review, re-review, or address findings | The author when a PR needs the other vendor's recomputation or review; a reviewer who leaves findings for the author |
-| `awaiting-owner` | The owner must act: approve vectors, answer a question, or merge | A reviewer whose recomputation matched or whose review has no open P1/P2; any agent that asks the owner a question |
+| `awaiting-owner` | The owner must act: approve vectors without a published source or with a mismatch, answer a question, or approve a PR that changes CODEOWNERS paths | A reviewer who approves a PR that changes CODEOWNERS paths, or whose recomputation found no published source or a mismatch; any agent that asks the owner a question |
 
-The agent that acts next replaces the label when it finishes: the author removes `awaiting-owner` once "Vectors approved" or an answer appears, and sets the reviewer's label again after fixing findings. When an agent stops (step 4 above), each of its open PRs has exactly one status label. Issues also carry `lane:claude` or `lane:codex` from the plan, so a `ready` issue shows which agent to start.
+The agent that acts next replaces the label when it finishes, and sets the reviewer's label again after fixing findings. The owner's actions move the labels by themselves: a `Decision` or `Vectors approved` comment, or an approving review, removes `awaiting-owner`, and a review requesting changes hands the PR back to its author. An approved PR outside the CODEOWNERS paths carries no status label: it merges by itself. When an agent stops (step 4 above), each of its open PRs has exactly one status label. Issues also carry `lane:claude` or `lane:codex` from the plan, so a `ready` issue shows which agent to start.
 
 The owner's views:
 
@@ -179,10 +192,26 @@ During development, the per-project commands in the AGENTS.md §14 table are eno
 
 ## Merging
 
-- The owner merges, in the dependency order given in the milestone plan. PRs that don't depend on each other merge in any order.
-- Before a merge, the branch is rebased on current `main` and its checks pass on the rebased code.
+GitHub merges, not a person. The `main` ruleset (`.github/rulesets/main.json`) requires:
+
+- the CI checks `build-and-test`, `format` and `web` (`.github/workflows/ci.yml`);
+- the `cross-review` status, set by the `Review status` workflow: success when the other vendor's latest verdict on the head commit is `Verdict: approve` and no `awaiting-owner` label holds the PR, or when the owner approves it. The owner's own PRs need no cross-review;
+- the owner's approving review when the PR changes a path in `.github/CODEOWNERS`. A push after that approval dismisses it.
+
+The author turns on auto-merge (`gh pr merge <n> --auto --merge`) when the PR is ready for review, after checking that the ruleset is active (`gh api repos/ZeppBoy/Credere/rules/branches/main -q '.[].type'` lists `required_status_checks`); without it, the author sets `awaiting-owner` and the owner merges. The owner can still merge any PR by hand, bypassing the ruleset, as the repository admin.
+
+- Dependent PRs merge in the order of the milestone plan, because a PR can't pass its checks before the PR it builds on is in `main`.
+- A branch doesn't have to be rebased before it merges, but its checks must pass. Rebase when GitHub reports a conflict; the rebase is a new head commit, so the reviewer confirms it with a fresh `Verdict: approve`.
 - After a merge, dependent branches rebase (`git fetch origin && git rebase origin/main`) and rerun their checks. A conflict in a path the task doesn't own means an ownership rule was broken somewhere: stop and raise it.
-- `main` stays green. After each merge the coordinator runs the full suite on `main` and reports any failure on the merged PR.
+- `main` stays green. CI runs again on `main` after each merge; the coordinator reports a failure on the merged PR.
+
+## Follow-up tasks
+
+An implementer that finds work outside its task opens an issue itself rather than widening its PR:
+
+- Within the milestone's scope, such as a bug, a missing test or a cleanup the plan implies: title `M<n>-F<k>: <summary>` with the next free `k`, labels `m<n>` and the lane of the agent whose owned paths it touches, and a first line `Depends on: <ids or —> · Gate: —`. With no dependency left, label it `ready`, otherwise `blocked`; the workflows move it like any task. Give it owned paths and a "Read first" list, as in the [brief](#task-brief-template).
+- A change of scope, a new feature, or anything in AGENTS.md §13: the same, but with `Gate: owner`, labels `blocked` and `awaiting-owner`, and the question for the owner. The owner's `Decision` comment releases it.
+- An idea for a later milestone: an issue without a milestone label.
 
 ## Stop conditions
 
@@ -225,7 +254,7 @@ Milestone plan: docs/plans/m1.md · Depends on: M1-04 (merged) · Gates: none
 ISDA 2006 Definitions §4.16(b); ISDA memo ISDA-BS:9951.1 (1998), four worked examples.
 
 ### Acceptance
-- ≥20 vectors: the 4 published examples plus formula-derived cases, each cited. Owner approves them before implementation.
+- ≥20 vectors: the 4 published examples plus formula-derived cases, each cited. Verified by the other vendor's recomputation before implementation; the owner approves any vector without a published source.
 - FsCheck properties from day-counts.md (zero, non-decreasing, additivity).
 - AGENTS.md §11 checks pass on a branch rebased on main.
 
