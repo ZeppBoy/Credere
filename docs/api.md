@@ -157,6 +157,8 @@ type Decision = {
 type AcceptTermsRequest = { termsVersion: number };   // 422 stale-terms-version when it is not current
 ```
 
+Recording acceptance can also fail with a 400 whose `errors` holds a `disclosure` entry: Origination computes the disclosure when the borrower accepts (the "Accepted inputs for Documents" section of [origination.md](modules/origination.md), added by M3-C1 in #138), and missing inputs or a rejected calculation leave the application `Approved` with nothing written. The cause is configuration, not the request, so the message tells the operator to contact an administrator and the same request can be retried once the inputs exist.
+
 The summary's `applicantName` is the only personal field in a list. A decision's `rationale` is operator-entered text and must not hold personal data beyond what the application already shows.
 
 ### Disbursement intents and loans (Servicing)
