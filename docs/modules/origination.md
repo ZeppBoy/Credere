@@ -205,14 +205,18 @@ Events live in `src/Credere.Modules.Origination/IntegrationEvents/`. Every event
 
 ### Accepted inputs for Documents
 
-**Planned (M3).** [D5](https://github.com/ZeppBoy/Credere/issues/121#issuecomment-7778298609) assigns the disclosure to Origination at acceptance. The calculation, its reference cases and persistence belong to a separate vectors-first task. M3-C1 specifies the contract only.
+**Status:** Planned (M3). [D5](https://github.com/ZeppBoy/Credere/issues/121#issuecomment-7778298609) assigns the disclosure to Origination at acceptance. The calculation, its reference cases and persistence belong to a separate vectors-first task. M3-C1 specifies the contract only.
 
 #### Acceptance and publication
 
 1. Check the command receipt and validate the approved state and requested terms version. Use that version's `DecidedTerms` and product. The borrower and HTTP client supply neither calculated values nor cash flows.
 2. Freeze the contractual fees, assumed disbursement and first payment dates, interest day count, payment frequency and repayment method from approved, versioned inputs available to Origination. The financial task must establish those inputs and their sources before implementation. Never query Servicing or infer dates from the clock.
 3. Origination prepares Core's `AprcRequest` with the single net drawdown and dated borrower payments including applicable charges. Call `IAprcCalculator.Calculate` and retain `AprcResult.Disclosed` in percent units. Calculate the total amount payable under the separately verified rules. The interest day count describes the assumed schedule. Core owns the [APRC time basis](../domain/aprc.md#time-intervals).
-4. Commit the disclosure keyed by `(ApplicationId, TermsVersion)` with the accepted state, history, receipt and one outbox row. Pin the creditor, jurisdiction and template version in the private snapshot. Missing inputs or a failed calculation cannot produce a successful acceptance. Retry and history replay use the committed values without recalculation.
+4. Commit the disclosure keyed by `(ApplicationId, TermsVersion)` with the accepted state, history, receipt and one outbox row. Pin the creditor, jurisdiction and template version in the private snapshot. Retries that find a receipt and history replays reuse the committed values without recalculation.
+
+**Failed acceptance.** Missing disclosure inputs for the approved version or a calculation rejected by Core return `ValidationError` on `disclosure` with a sanitized reason through the existing `Result<Unit, DomainError>`. [ADR-0006](../adr/0006-error-semantics.md) maps this to HTTP 400. Configuration errors and storage failures remain operational exceptions. Recheck the receipt before returning a rejection in case a concurrent duplicate succeeded.
+
+A disclosure validation failure leaves the application in `Approved` at the same version and writes no disclosure, history, receipt or event. Retrying the same `CommandId` checks the receipt first. Without one, reload the current state and repeat the state and version checks before recalculating. Test a failure followed by corrected inputs and a successful retry, then replay that success and verify a single publication.
 
 Proposed v2 payload for owner review under [ADR-0013](../adr/0013-m3-documents-delivery.md). Keep the three-field `DecidedTerms` and `ApplicationDecided` v1 unchanged. Extend only the accepted version by placing `Disclosure` beside `AcceptedTerms`. This separates the underwriting input from the acceptance result.
 

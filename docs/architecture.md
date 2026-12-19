@@ -140,7 +140,7 @@ The Documents module stores PDF metadata as a row in `documents.Documents` (SQL)
 
 ## 6. Integration events — catalog
 
-**Status** Origination and Servicing events implemented in M2. Documents publication and three API-host subscriptions are planned for M3 under [ADR-0013](adr/0013-m3-documents-delivery.md). Reporting starts in M4 and Ai subscriptions follow later.
+**Status:** Origination and Servicing events implemented in M2. Documents publication and three API-host subscriptions are planned for M3 under [ADR-0013](adr/0013-m3-documents-delivery.md). Reporting starts in M4 and Ai subscriptions follow later.
 
 Events are `record` types defined in the publisher module's `IntegrationEvents/` folder, versioned with `[Version(n)]`. The payloads are in the publisher's module doc: [Origination](modules/origination.md#integration-events-published), [Servicing](modules/servicing.md#integration-events-published), [Documents](modules/documents.md), [Ai](modules/ai.md).
 
@@ -200,27 +200,37 @@ public interface ICommittedOutboxReader<TEvent> where TEvent : class, IIntegrati
     Task<IReadOnlyList<CommittedEvent<TEvent>>> ReadPendingAsync(
         Guid? afterEventId, int limit, CancellationToken cancellationToken);
     Task AcknowledgeAsync(Guid eventId, CancellationToken cancellationToken);
+    Task RecordFailureAsync(Guid eventId, string errorCode, CancellationToken cancellationToken);
 }
 ```
 
-Start with a null cursor and a positive limit. Return at most the smaller of the limit and the configured page bound. Use committed isolation, filter on the bound type and exclude rows already acknowledged for this subscription. Order and seek by `Outbox.Id` using the same SQL Server ordering for both. Advance the cursor to the last returned id even if some rows failed. Retain it across bounded polling passes. Start a fresh sweep on an empty page or restart. Under continuous load interleave a fresh sweep at a configurable interval without discarding progress through older pages. An id or timestamp high-water mark cannot prove commit order. No business ordering is inferred from a page.
+Start with a null cursor and a positive limit. Return at most the smaller of the limit and the configured page bound. Use committed isolation, filter on the bound type and exclude rows already acknowledged or still in backoff for this subscription. Order and seek by `Outbox.Id` using the same SQL Server ordering for both. Advance the cursor to the last returned id even if some rows failed. Retain it across bounded polling passes. Start a fresh sweep on an empty page or restart. Under continuous load interleave a fresh sweep at a configurable interval without discarding progress through older pages. An id or timestamp high-water mark cannot prove commit order. No business ordering is inferred from a page.
 
-The publisher deserializes by stored type and `EventVersion`, applies approved upcasters and verifies the payload id equals the row id. A null payload represents an unreadable row, including an unsupported version or id mismatch. Record a sanitized diagnostic, leave it unacknowledged and continue. No raw JSON or exception containing payload data crosses the boundary.
+The publisher deserializes by stored type and `EventVersion`, applies approved upcasters and verifies the payload id equals the row id. A null payload represents an unreadable row, including an unsupported version or id mismatch. Call `RecordFailureAsync` with a fixed unreadable-event code, leave it unacknowledged and continue. No raw JSON or exception containing payload data crosses the boundary.
 
 ### Delivery and recovery
 
-1. A hosted worker in `Credere.Api` polls on startup and at a configurable interval. Bound each pass per subscription. Close the read scope before invoking the matching host handler. No publisher transaction spans a subscriber call.
+1. A hosted worker in `Credere.Api` polls on startup and at a configurable interval (default two seconds per [ADR-0005](adr/0005-transactional-outbox.md)). Bound each pass per subscription. Close the read scope before invoking the matching host handler. No publisher transaction spans a subscriber call.
 2. The subscriber commits its effect with its per-handler command receipt. The handler identifies the subscriber and `CommandId = EventId` identifies the delivery. On a repeat, return the stored outcome. M2's intent receipt already provides this guarantee.
-3. Only a successful result completes delivery. Because the Shared handler returns a plain task, translate a failed facade result into a failed delivery at the adapter boundary with a sanitized error code. Only a successfully completed task permits acknowledgement. The publisher records a unique `(SubscriberKey, EventId)` in its own `OutboxDeliveries` table after checking the source row and type. Repeated acknowledgements succeed without another write. Acknowledgement is infrastructure bookkeeping, separate from the subscriber's business receipt.
-4. On a domain failure, unavailable snapshot, exception or cancellation, do not acknowledge. Propagate cancellation, isolate other failures per event and retry outstanding rows on a subsequent sweep. Log only safe diagnostics such as subscriber, event id, correlation id and error code. A crash after subscriber commit and before acknowledgement redelivers the same command. A rolled-back publisher transaction offers no row.
+3. Only a successful result completes delivery. Because the Shared handler returns a plain task, translate a failed facade result into a failed delivery at the adapter boundary with a sanitized error code. Only a successfully completed task permits acknowledgement. After checking the source row and type, the publisher inserts or updates its unique `OutboxDeliveries` row keyed by `(SubscriberKey, EventId)`. The publisher sets `AcknowledgedAt` and clears the retry deadline. This acknowledgement is final and separate from the subscriber’s business receipt. Repeats succeed without another write.
+4. Propagate cancellation without acknowledging. For a domain failure, unavailable snapshot or exception, isolate the failed event and call `RecordFailureAsync` with an allow-listed code. Never persist exception text or payloads. If recording fails, the event remains pending. A crash after subscriber commit and before acknowledgement redelivers the same command. A rolled-back publisher transaction offers no row.
 5. M3 leaves global `DispatchedAt` untouched, including on success. Other event types and future subscribers remain eligible. In M4, transfer polling to `Credere.Batch` and disable the API worker at cutover. Reuse the subscriber keys, acknowledgements and receipts. The [general dispatcher](adr/0005-transactional-outbox.md) can mark global completion only after all required subscriptions succeed.
+
+### Retry policy
+
+The publisher verifies the source row and type on failure too. In one transaction, create or update the subscription row, increment `AttemptCount`, store the sanitized code in `LastError` and set `NextAttemptAt` from the injected clock. Ignore failures racing a completed acknowledgement. The first delay is one polling interval. Double the delay on consecutive failures, capped at five minutes under ADR-0005. Persist the deadline across restarts. A sweep skips the row until that deadline without delaying other events or subscribers.
+
+Even a permanent mismatch stays pending until resolved. There is no attempt limit or silent discard. Log the first failure and changes of code per subscription and event, count repeated failures, and log recovery once. Test with a fake clock and persisted rows across restart, including an unreadable payload, the cap, a successful unrelated event and a late failure after acknowledgement.
 
 ### Paths for the M3 delivery tasks
 
-These paths expand the named reader and producer entries in [M3-C3 and M3-04](plans/m3.md#contract-tasks). Add the applicable paths to each task's ownership file.
+The following order is proposed for [owner review on M3-C3](https://github.com/ZeppBoy/Credere/issues/123#issuecomment-7874155510). The coordinator must align dependencies and owned paths before work begins. Each writer rebases on the previous writer's merge. The path list below expands the named delivery entries in [the plan](plans/m3.md#contract-tasks).
 
-- **M3-C3** defines `src/Credere.Shared/IntegrationEvents/{CommittedEvent,ICommittedOutboxReader}.cs` and the publisher snapshot DTOs under their existing `Contracts/` paths. Shared uses only the BCL. M3-C3 defines the disclosure DTOs. The separate financial task owns calculation, persistence and the switch to v2 publication with its upcaster. Agreement generation depends on it. Attach the readers and snapshot query to the [Origination](modules/origination.md#accepted-inputs-for-documents) and [Servicing](modules/servicing.md#document-inputs) facades with their implementations in M3-04 so both facades compile without stubs.
-- **M3-04** owns the following additional paths for the facade members, scoped readers, immutable input projections, delivery acknowledgements and their generated migrations. Restrict changes to this delivery work. The API adapters and real SQL tests remain in the [issue's host paths](https://github.com/ZeppBoy/Credere/issues/128).
+1. **M3-C3** waits for M3-C1 and M3-C2. It defines `src/Credere.Shared/IntegrationEvents/{CommittedEvent,ICommittedOutboxReader}.cs` using only the BCL, plus the publisher snapshot and disclosure DTOs under `Contracts/`. It is the first writer of the Origination and Servicing facades. It lands the approved M3-C2 paged filters, `ListDisbursementIntentsAsync` and `GetLoanTimelineAsync` together with working implementations, registration, caller updates and tests. **M3-06** consumes those queries through the HTTP endpoints and does not edit the module facades.
+2. **The separate vectors-first Origination task** follows M3-C3. It owns disclosure calculation, persistence and the switch to acceptance v2 with its upcaster. Agreement generation depends on it.
+3. **M3-04** rebases after M3-C3 and the disclosure task have merged. It is the next writer of those facade interfaces and implementations. It adds the [Origination](modules/origination.md#accepted-inputs-for-documents) and [Servicing](modules/servicing.md#document-inputs) reader properties and the accepted agreement query with working implementations. It builds its migrations on the latest publisher snapshots.
+
+**M3-04** owns the following additional paths for the facade members, scoped readers, immutable input projections, delivery acknowledgements and their generated migrations. Restrict changes to this delivery work. The API adapters and real SQL tests remain in the [issue's host paths](https://github.com/ZeppBoy/Credere/issues/128).
 
 ```text
 src/Credere.Modules.Origination/{IOriginationModule,OriginationModule,Application/OriginationFacade}.cs

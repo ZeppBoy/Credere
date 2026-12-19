@@ -1,6 +1,6 @@
 # ADR-0013 — Document storage, committed delivery and immutable inputs
 
-**Status** Accepted 2026-12-16 for [M3 decisions D2, D4 and D5](https://github.com/ZeppBoy/Credere/issues/121#issuecomment-7776620131). Implementation is planned for M3. The owner reserved the final disclosure template and jurisdiction for review before rendering.
+**Status:** Accepted 2026-12-16 for [M3 decisions D2, D4 and D5](https://github.com/ZeppBoy/Credere/issues/121#issuecomment-7776620131). Implementation is planned for M3. The owner reserved the final disclosure template and jurisdiction for review before rendering.
 
 ## Context
 
@@ -14,7 +14,7 @@ Keep [SQL Server and MongoDB](0002-hybrid-persistence-sqlserver-mongodb.md). Doc
 
 ### D4 — Deliver three committed events in M3
 
-Extend the [M2 host handoff](0011-m2-module-contracts.md) to the API host for `ApplicationAccepted`, `LoanDisbursed` and `PaymentRecorded`. Each publisher exposes a bounded view of committed events through its facade. The host translates to subscriber-owned commands. A receipt per handler and event id makes redelivery safe. Acknowledge only that subscription after success. The [general dispatcher](0005-transactional-outbox.md), other subscribers and their retry policies remain M4 work. The [delivery contract](../architecture.md#7-outbox-and-dispatch) defines restart and takeover.
+Extend the [M2 host handoff](0011-m2-module-contracts.md) to the API host for `ApplicationAccepted`, `LoanDisbursed` and `PaymentRecorded`. Each publisher exposes a bounded view of committed events through its facade. The host translates to subscriber-owned commands. A receipt per handler and event id makes redelivery safe. Acknowledge only that subscription after success. The [general dispatcher](0005-transactional-outbox.md), other subscribers and their retry policies remain M4 work. The [delivery contract](../architecture.md#7-outbox-and-dispatch) applies ADR-0005 backoff separately to each subscription and defines restart and takeover.
 
 ### D5 — Preserve the input at the business event
 

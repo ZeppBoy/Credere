@@ -1,6 +1,6 @@
 # Module — Documents
 
-**Status** Planned (M3). Only the empty facade and registration exist today. [ADR-0013](../adr/0013-m3-documents-delivery.md) records the [owner's decisions](https://github.com/ZeppBoy/Credere/issues/121#issuecomment-7776620131).
+**Status:** Planned (M3). Only the empty facade and registration exist today. [ADR-0013](../adr/0013-m3-documents-delivery.md) records the [owner's decisions](https://github.com/ZeppBoy/Credere/issues/121#issuecomment-7776620131).
 
 Documents generates an agreement on disbursement, a receipt for each recorded payment (including payoff), and a schedule PDF on request. It owns the PDFs, SQL metadata and generation receipts. It captures no signatures and makes no claim that a document was signed.
 
@@ -22,7 +22,7 @@ public interface IDocumentsModule
     Task<Result<Stream, DomainError>> OpenBlobAsync(
         DocumentId id, CancellationToken cancellationToken);
     Task<Result<IReadOnlyList<DocumentMetadata>, DomainError>> ListForLoanAsync(
-        Guid loanReference, CancellationToken cancellationToken);
+        Guid loanReference, int limit, int offset, CancellationToken cancellationToken);
 }
 
 public readonly record struct DocumentId(Guid Value);
@@ -65,7 +65,9 @@ public sealed record ReceiptData(
 
 A payment reference is required only for a receipt and absent otherwise. `SchemaVersion` identifies the PDF layout. It is independent of the accepted terms, disclosure template and event versions. `GeneratedAt` comes from the injected `IClock` and stays fixed on replay. `ContentHash` is the lowercase hexadecimal SHA-256 of the exact stored bytes. Every blob has media type `application/pdf`. The caller owns the returned read-only stream, positioned at zero, and disposes it.
 
-Listing returns only committed metadata for that reference, newest `GeneratedAt` first, then ascending document id for ties. An empty list also covers pending generation. The host checks loan access before listing and checks the returned loan reference against the authorized resource before opening a stream. Only Documents can see Mongo ids and pending rows.
+`ListForLoanAsync` returns committed metadata for one loan. Order by `GeneratedAt` descending and document id ascending for ties, then apply `offset` and `limit` in SQL. Return `ValidationError` on `limit` outside 1–101 or `offset` below zero. The host requests one extra row beyond the HTTP page size (at most 100) to detect another page. Test equal timestamps, the 101st row, a full final page and an offset beyond the last row.
+
+An empty first page can mean generation is pending. Absence from one page does not establish that a document type is missing. Check subsequent pages before offering another schedule or treating an agreement as pending. The host checks loan access before listing and checks the returned loan reference against the authorized resource before opening a stream. Only Documents can see Mongo ids and pending rows.
 
 ### Errors
 
@@ -121,7 +123,7 @@ Use a new outbox id for the generated event and the command's correlation id. Co
 
 `Application/Ports/` separates the internal typed PDF renderer, SQL generation store and blob store. The renderer takes a validated snapshot, pinned layout and explicit culture. It writes to a bounded output stream. The SQL port owns reservations, receipts, finalization and committed reads. The blob port inserts by reserved id, reads back bytes and supports conditional cleanup. Keep QuestPDF, EF and Mongo types inside their implementations.
 
-- `Rendering/LoanAgreement/` prints the accepted terms, disclosure and stated assumptions. [Directive (EU) 2023/2225](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32023L2225), Article 21(1), especially points (g) and (h), covers agreement information. Article 30 and Annex III, Part I, remark (d) govern the APR calculation and precision. Print [Credere's disclosed percentage](../domain/aprc.md#rounding) with exactly two decimal places, including trailing zeros. Never round the solver's raw fraction or calculate a new APRC.
+- `Rendering/LoanAgreement/` prints the accepted terms, disclosure and stated assumptions. [Directive (EU) 2023/2225, Article 21(1)(g)–(h), p. 35](https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=CELEX%3A32023L2225#page=35) covers the APRC, total payable and assumptions at conclusion, then payment amounts, count and frequency. The owner must review the template against these requirements. [Article 30(1), p. 42](https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=CELEX%3A32023L2225#page=42) refers to the Annex III formula. [Annex III, Part I, remark (d), p. 62](https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=CELEX%3A32023L2225#page=62) requires at least one decimal place and half-up rounding. [Credere chooses two places](../domain/aprc.md#rounding). Print the disclosed percentage with trailing zeros and no recalculation or further rounding.
 - `Rendering/AmortizationSchedule/` prints the actual disbursement schedule in index order, including dates, balances, capitalised interest, interest due, principal due and total payment. A request uses `IServicingModule.GetScheduleAsync` through the host.
 - `Rendering/PaymentReceipt/` prints the payment reference, date, amount, allocation, excess and resulting balances from the event.
 - Every page carries Credere, type, loan reference, layout version and page numbering. Keep the selected culture and layout stable across recovery.
