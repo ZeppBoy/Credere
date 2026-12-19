@@ -91,7 +91,7 @@ A validation failure is always a 400 and is the only response with `errors`, whi
 | `InvalidStateTransition`, `ConflictingTerms` | 422 | |
 | `StaleTermsVersion` (Origination) | 422 | Adds `expected` and `actual` as integers |
 | `PayoffQuoteStale` (Servicing) | 422 | Adds `quotedTotal` and `currentTotal` as `Money` |
-| `DocumentBlobMissing`, `DocumentIntegrityFailure` (Documents) | 500 | Logged with the correlation id; no bytes returned |
+| `DocumentBlobMissing`, `DocumentIntegrityFailure`, `DocumentTooLarge` (Documents) | 500 | Logged with the correlation id; no bytes returned |
 | Any other `DomainError`, any exception | 500 | A signal that a mapping is missing. The body shows only the correlation id |
 
 A mutating request that the facade accepts but that changes nothing returns the original success (a replay). The API does not distinguish a replay from a first call.
