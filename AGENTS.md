@@ -187,14 +187,14 @@ Describe what you were doing, what blocks you, the options, and your recommendat
 ## 13. Changes that need the owner's approval first
 
 Propose a plan and wait for the owner's approval before changing any of these:
-- financial calculations in `Credere.Core`
-- security or compliance logic
-- a public API signature
-- module boundaries
-- a test or a dependency
-- the agent instructions and configuration: `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.codex/`, `.githooks/`
+- financial calculations: `Credere.Core`, and interest, accrual, payoff, day-count, APRC, schedule and allocation code in the modules
+- security or compliance logic, including authentication and authorization
+- a public API signature: module contracts (`Contracts/`), the HTTP API and OpenAPI, and the docs that define them
+- module boundaries: project files and references, the architecture tests
+- a dependency, or an existing test that you would delete or weaken (new tests need no approval)
+- the agent instructions, configuration and automation: `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.codex/`, `.githooks/`, `.github/`, `scripts/`
 
-These decide whether the project is credible to its reviewers, and the owner wants to see them before they happen. Other changes go ahead without asking. Claude Code uses plan mode for this. Other tools post the plan in the session (or on the task's PR) and wait for the answer. An approved milestone plan in `docs/plans/` counts as approval for the new files each of its tasks lists; the PR is still reviewed.
+These decide whether the project is credible to its reviewers, and the owner wants to see them before they happen. `.github/CODEOWNERS` lists the same paths, plus ADRs and plans, and GitHub merges no PR that changes them without the owner's approval. Everything else goes ahead without asking and merges once CI passes and an agent from the other vendor approves it (§16). Claude Code uses plan mode for this. Other tools post the plan in the session (or on the task's PR) and wait for the answer. An approved milestone plan in `docs/plans/` counts as approval for the new files each of its tasks lists; the PR is still reviewed.
 
 For a milestone-sized request such as "build the Servicing module", start by proposing a breakdown for approval: value objects, state transitions, commands and events, invariants, and an order. Then implement one slice at a time, with tests in each slice.
 
@@ -229,9 +229,10 @@ Several agents, from different vendors, can work on Credere at once. When you wo
 - One task, one worktree, one branch. Never work in another agent's worktree or branch.
 - Before the first edit, write the task's owned paths to `.task-paths` in the worktree root, one glob per line. It is gitignored, and the pre-commit hook rejects any staged file outside it. Change nothing outside your owned paths; if the task needs that, stop and comment on the issue.
 - Shared state lives in the task's GitHub issue and pull request. `docs/working-notes/` is local to one worktree, so a handoff written there is lost to the next session.
-- A reference-vector set or a PR is checked by an agent from a different vendor than the one that wrote it, so errors in the two are less likely to coincide.
+- A reference-vector set or a PR is checked by an agent from a different vendor than the one that wrote it, so errors in the two are less likely to coincide. The reviewer ends each review with a line `Verdict: approve` or `Verdict: changes requested`; the required `cross-review` check reads the latest verdict on the PR's head commit.
+- Never merge by hand. When your PR is ready for review, turn on auto-merge (`gh pr merge <n> --auto --merge`): GitHub merges it once CI is green, the other vendor approves, and the owner approves any CODEOWNERS path. Open follow-up issues yourself ([`docs/parallel-development.md`](docs/parallel-development.md), "Follow-up tasks").
 - The git hooks in `.githooks/` are the shared gate for every tool. Never bypass them with `--no-verify`; if a hook blocks you, report why.
-- Sign your work, because every PR and comment is posted from the owner's account and the author field can't tell agents apart. End every GitHub comment, review and PR description with a last line of its own: `— Claude Code`, `— Codex` or `— Coordinator`. Add a trailer to every commit message: `Agent: Claude Code`, `Agent: Codex` or `Agent: Coordinator`. The owner signs `— Owner`.
+- Sign your work, because the agents share one GitHub account (`credere-bot`, or the owner's on a machine without it) and the author field can't tell them apart. End every GitHub comment, review and PR description with a last line of its own: `— Claude Code`, `— Codex` or `— Coordinator`. Add a trailer to every commit message: `Agent: Claude Code`, `Agent: Codex` or `Agent: Coordinator`. The owner signs `— Owner`.
 - Keep exactly one status label on each of your open PRs, `awaiting-owner`, `awaiting-claude` or `awaiting-codex`, so the owner sees at a glance who acts next; add `awaiting-owner` to an issue when you ask the owner a question there. [`docs/parallel-development.md`](docs/parallel-development.md), "Status labels", says who sets which label when.
 
 ## 17. When documents disagree

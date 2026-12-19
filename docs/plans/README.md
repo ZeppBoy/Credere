@@ -19,7 +19,7 @@ Each milestone in the [roadmap](../roadmap.md) gets a plan here before work star
 4. **Close-out (serial, coordinator).** Mutation and coverage gates, the architecture tests, `docs/status.md`, the roadmap acceptance check, and the milestone tag.
 5. **Next plan.** A task `M<n+1>-P` writes the next milestone's plan. It depends on this milestone's last contract task, so it runs alongside the fan-out and the next plan is ready for approval when this milestone closes. Plans aren't written further ahead than that: each depends on contracts and decisions the milestone before it settles.
 
-Each task row gives: id, goal, dependencies, gating decision, owned paths, relative size, and whether vectors come first. Once the owner approves a plan, `python3 scripts/plan_issues.py docs/plans/m<n>.md` creates its issues and labels (`--dry-run` to preview, `--show <ID>` to print one brief). The [dependency graph](m1.md#dependency-graph) shows the critical path, so implementers and the owner know which work and which reviews to prioritise.
+Each task row gives: id, goal, dependencies, gating decision, owned paths, relative size, and whether vectors come first. A plan is written with `**Status:** Approved` and goes through a PR that the owner must approve, because `docs/plans/` is a CODEOWNERS path: merging it is the approval. When it lands on `main`, the `Plan issues` workflow runs `scripts/plan_issues.py` to create its issues and labels and moves the tasks with nothing pending to `ready` (run the script by hand with `--dry-run` to preview, or `--show <ID>` to print one brief). The [dependency graph](m1.md#dependency-graph) shows the critical path, so implementers and the owner know which work and which reviews to prioritise.
 
 ## Later milestones (outline)
 

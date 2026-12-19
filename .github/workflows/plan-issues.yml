@@ -1,0 +1,56 @@
+# When an approved milestone plan lands on main, creates its task issues and labels
+# (scripts/plan_issues.py), then moves the tasks with nothing pending to `ready`.
+# Existing issues are skipped, so a later edit to the plan is safe.
+name: Plan issues
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/plans/m*.md']
+  workflow_dispatch:
+    inputs:
+      plan:
+        description: 'Plan to create issues for, for example docs/plans/m3.md'
+        required: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: plan-issues
+  cancel-in-progress: false
+
+jobs:
+  plan-issues:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 2
+      - name: Create issues for approved plans
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PLAN: ${{ inputs.plan }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$PLAN" ]; then
+            plans="$PLAN"
+          elif [ -n "$BEFORE" ] && git cat-file -e "$BEFORE" 2>/dev/null; then
+            plans=$(git diff --name-only "$BEFORE" HEAD -- 'docs/plans/m*.md')
+          else
+            plans=$(git diff --name-only HEAD~1 HEAD -- 'docs/plans/m*.md')
+          fi
+          for plan in $plans; do
+            [ -f "$plan" ] || continue
+            if grep -q '^\*\*Status:\*\* Approved' "$plan"; then
+              echo "::group::$plan"
+              python3 scripts/plan_issues.py "$plan"
+              echo "::endgroup::"
+            else
+              echo "$plan is not approved; skipped"
+            fi
+          done
+          python3 .github/scripts/unblock_tasks.py
