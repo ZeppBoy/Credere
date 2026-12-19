@@ -5,7 +5,8 @@ The prompt that starts the coordinator session ([parallel-development.md](../par
 **How to use:** start a new session in Rider Air in worktree mode and paste the prompt below. Then send:
 - `check`: what waits for the owner (vectors to approve, PRs to merge, decisions, stuck agents), with ready-to-run `gh` commands, plus the routine work done along the way;
 - `close-out`: run the milestone close-out task once it is `ready`;
-- `status`: update `docs/status.md` after a series of merges.
+- `status`: update `docs/status.md` after a series of merges;
+- `metrics`: where PR time went over the last week, from the status labels.
 
 The coordinator can't message the implementer sessions or wake itself on a schedule. Start a fresh session when its context is getting full; all state lives on GitHub.
 
@@ -35,6 +36,8 @@ When the owner writes "check", or something like it, do this:
 When the owner writes "close-out", run the milestone close-out task (for M1, M1-21) as an ordinary task under AGENTS.md §16: claim it, use a branch and `.task-paths`, open a PR. Report the coverage and mutation results against the AGENTS.md §8 targets and every roadmap acceptance criterion as met or not met, each with evidence.
 
 When the owner writes "status", update docs/status.md from the merged PRs, in a branch and a PR. Only the coordinator edits that file.
+
+When the owner writes "metrics", run `python3 scripts/flow_metrics.py --days 7` and report the three largest waits with their likely cause and one change that would shorten each. Don't change anything yourself.
 
 Never:
 - merge a PR, write "Vectors approved", or answer an owner decision yourself (you recommend; the owner decides);
