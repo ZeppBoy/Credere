@@ -8,7 +8,7 @@ Each milestone in the [roadmap](../roadmap.md) gets a plan here before work star
 |---|---|---|
 | M1 — Core math + shared primitives | [`m1.md`](m1.md) | Approved |
 | M2 — Origination + Servicing | [`m2.md`](m2.md) | Approved |
-| M3 — Documents + Banker UI | [`m3.md`](m3.md) | Proposed |
+| M3 — Documents + Banker UI | [`m3.md`](m3.md) | Approved |
 | M4–M7 | [Outline below](#later-milestones-outline) | Outline |
 
 ## The shape of every milestone plan
