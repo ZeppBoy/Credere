@@ -282,6 +282,20 @@ Events live in `src/Credere.Modules.Servicing/IntegrationEvents/`. Every event h
 
 Domain-only events (`LoanEnteredGracePeriod`, `LoanBecamePastDue`, `LoanDefaulted`, `LoanBecameActive`, `LoanPastDueDaysUpdated`, `PaymentReceived`, `PaymentExcessRecorded` as a domain event, `InterestAccrued`) stay `internal` and are listed in [the transition table](../domain/loan-lifecycle.md#transition-table). `InterestAccrued` is not published across modules in M2; it may be in a later milestone if agents need it.
 
+### Document inputs
+
+**Planned (M3).** Keep `LoanDisbursed` and `PaymentRecorded` at v1. Expose the [committed readers](../architecture.md#7-outbox-and-dispatch) on `IServicingModule` for the two Documents subscriptions.
+
+```csharp
+ICommittedOutboxReader<LoanDisbursed> DisbursedLoans { get; }
+ICommittedOutboxReader<PaymentRecorded> RecordedPayments { get; }
+```
+
+- For the agreement, copy principal, nominal rate and term from `LoanDisbursed`. The M2 disbursement contract supports no fees. For that contract the Servicing side of the comparison is an explicit empty fee list. Never use the current `FeesOutstanding` balance or echo the accepted fees as proof of what was disbursed. A fee-bearing product requires an approved immutable fee source at disbursement before it can use this mapping.
+- The host obtains the [accepted snapshot](origination.md#accepted-inputs-for-documents) by `(SourceReference, AcceptedTermsVersion)`. Pass both sets of terms to Documents for the [four-field comparison](documents.md#snapshot-ownership). Actual dates may differ from the assumptions. The agreement consumes no actual schedule, live product configuration or Reporting data.
+- For the separate schedule PDF, Servicing commits the original `LoanSchedules` rows with the loan and outbox event. The host obtains that immutable `AmortizationSchedule` through `GetScheduleAsync(LoanId, CancellationToken)`. Preserve all rows in index order, even after payments or configuration changes.
+- For a receipt `PaymentRecorded` is complete. Copy the effective date, amount, payment and loan references, state and all nine allocation fields to the [Documents contract](documents.md#snapshot-ownership). This also covers a payoff payment. A positive excess appears once on the receipt as recorded for return.
+
 ## Integration events consumed
 
 None. Servicing consumes no integration event and references no other module. The handoff arrives as the `RegisterDisbursementIntent` command, which the host builds from `ApplicationAccepted`.
@@ -308,7 +322,7 @@ Owner decision D4 ([ADR-0011](../adr/0011-m2-module-contracts.md)).
    - A second event for the same key with identical terms returns the existing intent.
    - A second event for the same key with different terms returns `ConflictingTerms`.
 5. `DisburseAsync` takes the intent id, not the terms. It is the operator's or treasury's confirmation. It reads the terms and `AcceptedTermsVersion` from the intent, creates the loan, and marks the intent `Disbursed`. A second `Disburse` for an intent that already has a loan returns `InvalidStateTransition`.
-6. In M2 the translating handler lives in the end-to-end test (`tests/Credere.Integration.Tests/M2/`, task M2-09), which runs it against the real outbox payload and the subscriber receipt. The production dispatcher, polling and retries are [M4](../roadmap.md#m4--reporting-module--batch--outbox); the handler moves into `Credere.Batch` then.
+6. M2 verified this mapping against the persisted payload and receipt in `tests/Credere.Integration.Tests/M2/`. [ADR-0013](../adr/0013-m3-documents-delivery.md) brings this subscription into the API host in M3. M4 moves delivery to the general Batch dispatcher while preserving the subscriber identity.
 
 ## Product configuration
 

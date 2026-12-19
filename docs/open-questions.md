@@ -69,16 +69,9 @@ Each entry has: question, options considered, owner, by-when (if any).
 
 ### 5. Document storage: blobs in Mongo, or object storage (S3 / MinIO) later?
 
-**Context.** PDFs are currently planned for Mongo `documents.blobs`. For a real system, object storage is standard; for a portfolio demo Mongo is cheaper to operate.
+**Resolved for M3 (2026-12-16).** The [owner approved D2](https://github.com/ZeppBoy/Credere/issues/121#issuecomment-7776620131). Keep bounded PDFs in Mongo `documents.blobs` and authoritative metadata in SQL Server. Reserve the blob id durably before the Mongo write. Verify the bytes before publication and reconcile unfinished writes after a restart. [ADR-0013](adr/0013-m3-documents-delivery.md) records the decision and the [Documents contract](modules/documents.md#storage-and-recovery) sets the size limit and recovery rules.
 
-**Options.**
-- (a) Mongo blobs from the start. Keeps the compose file lean.
-- (b) MinIO in compose from the start. Closer to production but adds a container.
-- (c) Mongo in M3, migrate to MinIO in a later milestone if it becomes interesting.
-
-**Owner.** Human, before M3 kickoff.
-
-**Recommendation.** (c).
+Object storage remains under consideration if the size or operational requirements change. That change would need a separate ADR.
 
 ---
 
