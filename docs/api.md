@@ -22,7 +22,7 @@ This is the wire contract between the banker workbench ([`frontend.md`](frontend
 | Idempotency | Every `POST` requires an `Idempotency-Key` header holding a GUID. It becomes the command's `CommandId` ([ADR-0007](adr/0007-command-idempotency.md)). A missing or malformed key is 400. A retry with the same key returns the original outcome. |
 | Correlation | An optional `X-Correlation-Id` header holds a GUID that becomes the command's `CorrelationId`. When absent the API generates one. The response always echoes it in `X-Correlation-Id`, and every problem response carries it. |
 | Caching | Authenticated responses send `Cache-Control: private, no-store`. |
-| Lists | Bounded: `limit` (default 50, maximum 100) and `offset` (default 0). Order is fixed per endpoint. The envelope is `{ "items": [...], "nextOffset": 50 }`, and `nextOffset` is `null` on the last page. |
+| Lists | Bounded: `limit` (default 50, maximum 100) and `offset` (default 0). Order is fixed per endpoint. The envelope is `{ "items": [...], "nextOffset": 50 }`, and `nextOffset` is `null` on the last page. The API asks the facade for `limit + 1` rows to know whether another page exists, so the facade accepts a limit up to 101 ([Facade additions](#facade-additions-required)). A `limit` or `offset` outside its range is 400. |
 | Personal data | Detail responses carry what the banker needs and no more. List responses carry no date of birth, income or debt figures. Nothing in a URL or query string is personal data. Logs hold ids and codes, never bodies (AGENTS.md §10). |
 
 ## Authorization
@@ -41,14 +41,17 @@ Every endpoint under `/api/v1` requires a JWT bearer token issued by the configu
 | `credere.loans.payments` | Record a payment |
 | `credere.loans.payoff` | Execute a payoff |
 | `credere.documents.read` | List documents and read their metadata and bytes |
+| `credere.documents.generate` | Request the amortization schedule PDF |
 
 Demo identities (development issuer only): `banker` holds every scope; `viewer` holds the three `.read` scopes. A deployment with a real provider maps its own roles to these scopes.
 
-M3 has no per-loan or per-application ownership: every authorized banker sees every record. A document endpoint requires `credere.documents.read` and also `credere.loans.read`, because a document is readable only when its loan is.
+M3 has no per-loan or per-application ownership: every authorized banker sees every record. A document endpoint requires `credere.documents.read` (or `.generate` for the request) and also `credere.loans.read`, because a document is available only when its loan is.
 
 ## Errors
 
 Failures use `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)):
+
+A business failure (here a 422) has no `errors` member:
 
 ```json
 {
@@ -57,20 +60,33 @@ Failures use `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/r
   "status": 422,
   "detail": "Activate not allowed from PastDue: …",
   "code": "invalid-state-transition",
+  "correlationId": "5c0f…"
+}
+```
+
+A validation failure is always a 400 and is the only response with `errors`, which maps a camelCase field name to its messages:
+
+```json
+{
+  "type": "urn:credere:error:validation",
+  "title": "Validation failed",
+  "status": 400,
+  "code": "validation",
   "correlationId": "5c0f…",
   "errors": { "amount": ["…"] }
 }
 ```
 
-`code` is the `DomainError.Code`. `errors` appears only for 400 validation failures and maps a field name to its messages. Messages contain no personal data. Mapping, central in `A/Transport/` ([ADR-0006](adr/0006-error-semantics.md), extended by ADR-0014):
+`code` is the `DomainError.Code`. Messages contain no personal data. Each case maps to exactly one status. Mapping, central in `A/Transport/` ([ADR-0006](adr/0006-error-semantics.md), extended by ADR-0014):
 
 | Source | Status | Notes |
 |---|---|---|
-| Malformed JSON, bad or missing header, route or query parse failure | 400 | `code: "bad-request"` |
+| Malformed JSON, bad or missing header, query parse failure, `limit` or `offset` out of range | 400 | `code: "bad-request"` |
+| A route id that does not parse as a GUID | 404 | `code: "not-found"`. This is never 400, so a route id has one outcome |
 | `ValidationError` | 400 | `code: "validation"`; `errors` keyed by the camelCase field |
 | No or invalid token | 401 | `WWW-Authenticate: Bearer`; no problem body detail |
 | Valid token without the scope | 403 | `code: "forbidden"` |
-| `NotFound` | 404 | Also an unparseable route id, and a missing document |
+| `NotFound` | 404 | Also a missing document or a missing loan |
 | `ConcurrencyConflict` | 409 | The caller may retry the same request with the same key |
 | `InvalidStateTransition`, `ConflictingTerms` | 422 | |
 | `StaleTermsVersion` (Origination) | 422 | Adds `expected` and `actual` as integers |
@@ -155,13 +171,13 @@ Facade: `IServicingModule`. An intent is created by the host's delivery of `Appl
 | `GET /api/v1/loans` | `loans.read` | `ListAsync` | 200 `Page<LoanSummary>` |
 | `GET /api/v1/loans/{id}` | `loans.read` | `GetAsync` | 200 `Loan`; 404 when `null` |
 | `GET /api/v1/loans/{id}/schedule` | `loans.read` | `GetScheduleAsync` | 200 `Schedule`; 404 when `null` |
-| `GET /api/v1/loans/{id}/timeline` | `loans.read` | `GetLoanTimelineAsync` (new) | 200 `{ items: TimelineEntry[] }`; 404 when the loan is missing |
+| `GET /api/v1/loans/{id}/timeline` | `loans.read` | `GetLoanTimelineAsync` (new) | 200 `Page<TimelineEntry>`; 404 when the loan is missing |
 | `POST /api/v1/loans/{id}/activation` | `loans.activate` | `ActivateAsync` | 204 |
 | `POST /api/v1/loans/{id}/payments` | `loans.payments` | `RecordPaymentAsync` | 200 `Payment` |
 | `GET /api/v1/loans/{id}/payoff-quote` | `loans.read` | `QuotePayoffAsync` | 200 `PayoffQuote` |
 | `POST /api/v1/loans/{id}/payoff` | `loans.payoff` | `ExecutePayoffAsync` | 200 `PayoffResult` |
 
-Query parameters. Intents: `state` (`Pending` or `Disbursed`), `sourceReference` (the application id; this is how the UI finds the intent for an application), `limit`, `offset`; order: `id`. Loans: `state` (repeatable), `product`, `disbursedFrom`, `disbursedTo`, `limit`, `offset`; order: `disbursementDate` descending, then id. Payoff quote: `payoffDate` (required).
+Query parameters. Intents: `state` (`Pending` or `Disbursed`), `sourceReference` (the application id; this is how the UI finds the intent for an application), `limit`, `offset`; order: `id`. Loans: `state` (repeatable), `product`, `disbursedFrom`, `disbursedTo`, `limit`, `offset`; order: `disbursementDate` descending, then id. Timeline: `limit` and `offset`; order: history version descending (newest first), and the UI reverses a page for display. Payoff quote: `payoffDate` (required).
 
 ```ts
 type Percent = string;   // decimal string in percent units
@@ -198,7 +214,7 @@ type ScheduleRow = {
   interestDue: Money; principalDue: Money; totalPayment: Money; closingBalance: Money;
 };
 
-// GET /loans/{id}/timeline, oldest first
+// GET /loans/{id}/timeline, newest first
 type TimelineEntry = {
   version: number;          // the loan's history stream version
   eventType: string;        // the history event name, such as "LoanActivated"
@@ -236,10 +252,11 @@ The Servicing facade validates that `effectiveDate` and `firstPaymentDate` fit t
 
 ### Documents (Documents module)
 
-Facade: `IDocumentsModule` ([documents.md](modules/documents.md)). Documents are generated by the host's committed-event delivery (M3-04), never on request, so there is no create endpoint. The API shows what exists.
+Facade: `IDocumentsModule` ([documents.md](modules/documents.md)). The agreement and the receipts are generated by the host's committed-event delivery (M3-04), never on request, so they have no create endpoint. The amortization schedule PDF is generated on request, as the Documents contract specifies, through one endpoint. The API shows what exists.
 
 | Method and path | Scope | Facade call | Success |
 |---|---|---|---|
+| `POST /api/v1/loans/{id}/documents/schedule` | `documents.generate`, `loans.read` | `IServicingModule.GetScheduleAsync`, then `GenerateScheduleAsync` | 201 `{ "documentId" }`, `Location: /api/v1/documents/{documentId}` |
 | `GET /api/v1/loans/{id}/documents` | `documents.read`, `loans.read` | `ListForLoanAsync` | 200 `{ items: DocumentMetadata[] }` |
 | `GET /api/v1/documents/{id}` | `documents.read`, `loans.read` | `GetMetadataAsync` | 200 `DocumentMetadata` |
 | `GET /api/v1/documents/{id}/content` | `documents.read`, `loans.read` | `OpenBlobAsync` | 200 `application/pdf` stream |
@@ -253,13 +270,15 @@ type DocumentMetadata = {
 };
 ```
 
+The schedule request takes no body. The host reads the loan's original dated rows from Servicing (404 when the loan is missing), maps them into the Documents schedule record, and calls `GenerateScheduleAsync` with the `Idempotency-Key` as `CommandId` and the request's correlation id. It renders nothing itself and recalculates nothing. A retry with the same key returns the original document id; a new key creates another schedule document, so the workbench offers the action only while the loan's listing holds no `AmortizationSchedule` and uses one key per click. Generation is synchronous: the response arrives after the document is committed, or with an error from [Errors](#errors).
+
 An empty list also means a document is pending, so the UI treats "loan past `Disbursed` with no agreement yet" as pending and polls with a bounded backoff. The listing is newest first.
 
 The content endpoint streams the verified bytes with `Content-Type: application/pdf`, `Content-Length`, `ETag` set to the content hash, `Content-Disposition: inline; filename="<type>-<id>.pdf"`, `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`. It checks the token's scopes, then that the metadata's loan reference belongs to a loan before it opens the stream. A missing blob or a failed integrity check returns no bytes and a 500 ([Errors](#errors)); a missing document is 404. The API never renders, rewrites or accepts PDF content.
 
 ## UI routes to endpoints
 
-Routes are those of [`frontend.md`](frontend.md#routes). Server components call the API with the session's token; client components and form submissions go through `/api/proxy/*` ([ADR-0014](adr/0014-m3-api-auth.md)).
+Routes are those of [`frontend.md`](frontend.md#routes-planned-by-milestone). Server components call the API with the session's token; client components and form submissions go through `/api/proxy/*` ([ADR-0014](adr/0014-m3-api-auth.md)).
 
 | Route | Reads | Actions |
 |---|---|---|
@@ -267,7 +286,7 @@ Routes are those of [`frontend.md`](frontend.md#routes). Server components call 
 | `/applications` | `GET /applications` | |
 | `/applications/[id]` | `GET /applications/{id}`; `GET /disbursement-intents?sourceReference={id}` | `POST …/decision`; `POST …/acceptance`; `POST /disbursement-intents/{id}/disbursement` |
 | `/loans` | `GET /loans` | |
-| `/loans/[id]` | `GET /loans/{id}`; `…/schedule`; `…/timeline`; `…/documents` | `POST …/activation`; `POST …/payments` |
+| `/loans/[id]` | `GET /loans/{id}`; `…/schedule`; `…/timeline`; `…/documents` | `POST …/activation`; `POST …/payments`; `POST …/documents/schedule` |
 | `/loans/[id]/payoff` | `GET /loans/{id}`; `GET …/payoff-quote` | `POST …/payoff` |
 | `/documents/[id]` | `GET /documents/{id}`; `GET /documents/{id}/content` (embedded viewer) | |
 
@@ -299,28 +318,29 @@ public sealed record ApplicationListFilters(
     ProductCode? Product,
     Instant? SubmittedAfter,
     Instant? SubmittedBefore,
-    int Limit,            // 1–100
+    int Limit,            // 1–101: a page of at most 100, plus one lookahead row
     int Offset);          // ≥ 0; order: SubmittedAt descending, then Id
 
 // IServicingModule
 Task<IReadOnlyList<DisbursementIntentView>> ListDisbursementIntentsAsync(
     DisbursementIntentFilters filters, CancellationToken cancellationToken);
 Task<IReadOnlyList<LoanTimelineEntry>?> GetLoanTimelineAsync(
-    LoanId id, CancellationToken cancellationToken);                // null when the loan is missing
+    LoanId id, int limit, int offset,
+    CancellationToken cancellationToken);   // null when the loan is missing; limit 1–101; newest first
 
 public sealed record DisbursementIntentFilters(
-    DisbursementIntentState? State, Guid? SourceReference, int Limit, int Offset);   // order: Id
+    DisbursementIntentState? State, Guid? SourceReference, int Limit, int Offset);   // Limit 1–101; order: Id
 
 public sealed record LoanListFilters(              // existing fields, plus:
     IReadOnlyList<LoanState>? States, string? Product, LocalDate? DisbursedFrom, LocalDate? DisbursedTo,
-    int Limit, int Offset);                         // order: DisbursementDate descending, then Id
+    int Limit, int Offset);                         // Limit 1–101; order: DisbursementDate descending, then Id
 
 public sealed record LoanTimelineEntry(long Version, string EventType, LocalDate OccurredAt, Instant RecordedAt);
 ```
 
-- The timeline reads the loan's append-only history ([ADR-0004](adr/0004-append-only-history.md)): `StreamVersion`, `Type`, `OccurredAt` and `RecordedAt`, oldest first. It exposes no payload, command id or correlation id.
+- The timeline reads the loan's append-only history ([ADR-0004](adr/0004-append-only-history.md)): `StreamVersion`, `Type`, `OccurredAt` and `RecordedAt`, newest version first, at most `Limit` rows from `Offset`. It exposes no payload, command id or correlation id. The history is never loaded whole.
 - Existing callers of the two filter records pass `Limit` and `Offset`; the M2 tests and `ApplicationSamples` move to named arguments in M3-C3 or M3-06.
-- The facades return up to `Limit` rows. The API requests `limit + 1` to compute `nextOffset`.
+- The facades return up to `Limit` rows and reject a `Limit` outside 1–101 or a negative `Offset` with `ValidationError`. The API validates its own bound first (`limit` 1–100) and then requests `limit + 1` rows; it returns the first `limit` and sets `nextOffset` to `offset + limit` only when the extra row came back. Tests cover a full page with exactly one more row (`nextOffset` set), a full page with none (`null`), `limit` 100 against the facade maximum, and the same for the timeline.
 - Reporting-style aggregates (counts by state, portfolio totals) are not added. They arrive with Reporting in M4.
 
 ## Open items

@@ -22,7 +22,7 @@ The `web/` directory contains a Next.js 15 (App Router) app that serves as a ban
 | `/applications/[id]` | M3 | Detail: terms, applicant snapshot. Three separate steps with their own actions and permissions: underwriting decision (approve or decline), recording the borrower's acceptance, and confirming disbursement once the intent exists. |
 | `/applications/[id]` (+ AI panel) | M6 | Inline credit-decisioning recommendation with rationale. |
 | `/loans` | M3 | List loans with filters. |
-| `/loans/[id]` | M3 | Detail: lifecycle timeline, schedule, documents; activate (before the first payment) and record-payment actions. |
+| `/loans/[id]` | M3 | Detail: lifecycle timeline, schedule, documents; activate (before the first payment), record-payment and request-schedule-PDF actions. |
 | `/loans/[id]/payoff` | M3 | Payoff quote + execute. |
 | `/documents/[id]` | M3 | Embedded PDF viewer. |
 | `/watchlist` | M6 | Early-warning agent recommendations. |
@@ -30,15 +30,15 @@ The `web/` directory contains a Next.js 15 (App Router) app that serves as a ban
 
 ## API contract
 
-All API calls target `Credere.Api` under its base URL (configured as `NEXT_PUBLIC_API_BASE`). Server components fetch directly with the session's bearer token. Client components call through a thin `lib/api.ts` wrapper.
+All API calls target `Credere.Api` under its base URL, configured as the server-only `API_BASE_URL` (the browser never calls the API, so the value is not a `NEXT_PUBLIC_` variable). Server components fetch directly with the session's bearer token. Client components call through a thin `lib/api.ts` wrapper that targets the same-origin proxy.
 
 Endpoints, wire shapes, errors and the permission each action needs are in [`api.md`](api.md) (Planned, M3-06 and M3-07), which also maps each route below to its endpoints. The module docs under [`modules/`](modules/) describe the facades behind them.
 
 The browser never calls `Credere.Api` directly, so the API enables no CORS. Client components, forms and the embedded PDF viewer use same-origin `/api/proxy/*` route handlers that:
 
-- forward only paths under `/api/v1/`, only the methods `GET` and `POST`, and only the `Idempotency-Key`, `X-Correlation-Id` and `Accept` headers;
-- attach the session's bearer token, which they read on the server, and never send cookies to the API;
-- reject a `POST` whose `Origin` is not the app's own origin or whose `Content-Type` is not `application/json`;
+- forward only paths under `/api/v1/`, only the methods `GET` and `POST`, and only the `Idempotency-Key`, `X-Correlation-Id` and `Accept` headers, plus `Content-Type: application/json`, which they set explicitly on an upstream `POST` that has a body (never copied from the incoming request), so ASP.NET Core can bind it;
+- attach the session's bearer token, which they look up on the server from the session id, and never send cookies to the API;
+- reject a `POST` whose `Origin` is not the app's own origin, and a `POST` with a body whose `Content-Type` is not `application/json`. A body-less `POST`, such as the schedule request, sends no `Content-Type`;
 - stream response bodies unchanged, including `application/pdf`, and return problem details as received.
 
 The UI generates one `Idempotency-Key` per user action, so a double click or a retry returns the first outcome.
@@ -49,10 +49,12 @@ The UI generates one `Idempotency-Key` per user action, so a double click or a r
 Banker browser → /api/auth/signin (NextAuth)
 NextAuth → local OpenIddict authorize (code + PKCE) → sign-in page → callback with code
 NextAuth exchanges code (confidential client, server-side) → access_token (JWT, aud=credere-api, scope=credere.*) + refresh_token
-Tokens stay in NextAuth's encrypted HttpOnly session cookie; the session callback exposes no token to client code
-Server components read the token with the server-side session helper and forward it as Authorization: Bearer
-Client components call /api/proxy routes which forward to Credere.Api with the token
-NextAuth refreshes the access token with the refresh token before it expires (15 min access, 8 h refresh)
+Tokens go into a server-only store (in memory in the Next.js process) keyed by a random session id; the HttpOnly session cookie holds only that id
+The session callback exposes no token to client code
+Server components look the token up with the server-side session helper and forward it as Authorization: Bearer
+Client components call /api/proxy routes which look the token up the same way and forward to Credere.Api
+The jwt callback refreshes the access token before it expires (15 min access, 8 h refresh), one refresh per session at a time
+A restart of the web server empties the store, so every banker signs in again (demo scope, single instance)
 ```
 
 ## Project layout
@@ -99,13 +101,23 @@ pnpm --dir web install
 pnpm --dir web dev      # http://localhost:3000
 ```
 
+The local issuer and the API are served over HTTPS, because OpenIddict and JWT bearer reject plain HTTP by default and the project keeps those checks on ([ADR-0014](adr/0014-m3-api-auth.md)). Trust the ASP.NET Core development certificate once, and let the Next.js server trust it too:
+
+```sh
+dotnet dev-certs https --trust
+mkdir -p ~/.credere && dotnet dev-certs https --export-path ~/.credere/aspnetcore-dev.pem --format Pem --no-password
+```
+
+The exported certificate lives outside the repository. It is a public development certificate with no private key, but nothing about it belongs in git.
+
 Required environment variables (`web/.env.local`, not committed):
 
 ```
-NEXT_PUBLIC_API_BASE=http://localhost:5000
+API_BASE_URL=https://localhost:5001
 NEXTAUTH_URL=http://localhost:3000
 NEXTAUTH_SECRET=<dev secret>
-OIDC_ISSUER=http://localhost:5000/
+OIDC_ISSUER=https://localhost:5001/
 OIDC_CLIENT_ID=credere-banker
 OIDC_CLIENT_SECRET=<dev secret>
+NODE_EXTRA_CA_CERTS=/Users/<you>/.credere/aspnetcore-dev.pem   # absolute path; .env files do not expand ~
 ```
