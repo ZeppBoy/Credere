@@ -105,10 +105,17 @@ The local issuer and the API are served over HTTPS, because OpenIddict and JWT b
 
 ```sh
 dotnet dev-certs https --trust
-mkdir -p ~/.credere && dotnet dev-certs https --export-path ~/.credere/aspnetcore-dev.pem --format Pem --no-password
+mkdir -p ~/.credere && dotnet dev-certs https --export-path ~/.credere/aspnetcore-dev.pem --format Pem
 ```
 
-The exported certificate lives outside the repository. It is a public development certificate with no private key, but nothing about it belongs in git.
+The export holds only the public certificate, because `--no-password` and `--password` would also write the private key. It lives outside the repository, and nothing about it belongs in git. Node reads `NODE_EXTRA_CA_CERTS` only when the process starts, and Next.js loads `.env.local` after that, so set the variable in the shell that starts the web server:
+
+```sh
+export NODE_EXTRA_CA_CERTS="$HOME/.credere/aspnetcore-dev.pem"
+pnpm --dir web dev
+```
+
+M3-05's acceptance includes a local discovery request from the Next.js server to the issuer that succeeds with TLS validation enabled. Setting `NODE_TLS_REJECT_UNAUTHORIZED=0` is not an accepted workaround.
 
 Required environment variables (`web/.env.local`, not committed):
 
@@ -119,5 +126,4 @@ NEXTAUTH_SECRET=<dev secret>
 OIDC_ISSUER=https://localhost:5001/
 OIDC_CLIENT_ID=credere-banker
 OIDC_CLIENT_SECRET=<dev secret>
-NODE_EXTRA_CA_CERTS=/Users/<you>/.credere/aspnetcore-dev.pem   # absolute path; .env files do not expand ~
 ```

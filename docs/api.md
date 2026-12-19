@@ -257,7 +257,7 @@ Facade: `IDocumentsModule` ([documents.md](modules/documents.md)). The agreement
 | Method and path | Scope | Facade call | Success |
 |---|---|---|---|
 | `POST /api/v1/loans/{id}/documents/schedule` | `documents.generate`, `loans.read` | `IServicingModule.GetScheduleAsync`, then `GenerateScheduleAsync` | 201 `{ "documentId" }`, `Location: /api/v1/documents/{documentId}` |
-| `GET /api/v1/loans/{id}/documents` | `documents.read`, `loans.read` | `ListForLoanAsync` | 200 `{ items: DocumentMetadata[] }` |
+| `GET /api/v1/loans/{id}/documents` | `documents.read`, `loans.read` | `ListForLoanAsync` | 200 `Page<DocumentMetadata>` |
 | `GET /api/v1/documents/{id}` | `documents.read`, `loans.read` | `GetMetadataAsync` | 200 `DocumentMetadata` |
 | `GET /api/v1/documents/{id}/content` | `documents.read`, `loans.read` | `OpenBlobAsync` | 200 `application/pdf` stream |
 
@@ -272,7 +272,7 @@ type DocumentMetadata = {
 
 The schedule request takes no body. The host reads the loan's original dated rows from Servicing (404 when the loan is missing), maps them into the Documents schedule record, and calls `GenerateScheduleAsync` with the `Idempotency-Key` as `CommandId` and the request's correlation id. It renders nothing itself and recalculates nothing. A retry with the same key returns the original document id; a new key creates another schedule document, so the workbench offers the action only while the loan's listing holds no `AmortizationSchedule` and uses one key per click. Generation is synchronous: the response arrives after the document is committed, or with an error from [Errors](#errors).
 
-An empty list also means a document is pending, so the UI treats "loan past `Disbursed` with no agreement yet" as pending and polls with a bounded backoff. The listing is newest first.
+The listing is newest first and takes `limit` and `offset`, with the same envelope and lookahead as every list (the facade's `ListForLoanAsync` takes `limit` 1–101 and `offset`, [documents.md](modules/documents.md)). Absence from one page proves nothing: a page of newer receipts can hide an older agreement or schedule. Before the UI treats "loan past `Disbursed` with no agreement yet" as pending, or offers another schedule request, it follows `nextOffset` until it is `null`. A pending agreement is then polled with a bounded backoff, and the poll reads every page again.
 
 The content endpoint streams the verified bytes with `Content-Type: application/pdf`, `Content-Length`, `ETag` set to the content hash, `Content-Disposition: inline; filename="<type>-<id>.pdf"`, `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`. It checks the token's scopes, then that the metadata's loan reference belongs to a loan before it opens the stream. A missing blob or a failed integrity check returns no bytes and a 500 ([Errors](#errors)); a missing document is 404. The API never renders, rewrites or accepts PDF content.
 
@@ -309,7 +309,7 @@ One operator drives the journey that the Playwright test in M3-10 follows. Each 
 
 ## Facade additions required
 
-These additions are not in the merged facades. They are public signatures (AGENTS.md §13), approved on this document's PR and implemented in M3-C3 or M3-06. Each follows ADR-0008, ADR-0012 and the file layout of the existing slices.
+These additions are not in the merged facades. They are public signatures (AGENTS.md §13), approved on this document's PR and implemented in M3-C3, after M3-C1 and M3-C2 merge, with working implementations and tests. M3-06 consumes them through the HTTP endpoints and edits no facade; M3-04 later adds its delivery members to the same interfaces. The order is proposed on #138 and #123 and awaits the coordinator's confirmation. Each follows ADR-0008, ADR-0012 and the file layout of the existing slices.
 
 ```csharp
 // IOriginationModule — fields appended to the existing filter, in place of a new method.
@@ -321,12 +321,19 @@ public sealed record ApplicationListFilters(
     int Limit,            // 1–101: a page of at most 100, plus one lookahead row
     int Offset);          // ≥ 0; order: SubmittedAt descending, then Id
 
-// IServicingModule
-Task<IReadOnlyList<DisbursementIntentView>> ListDisbursementIntentsAsync(
+// IOriginationModule.ListAsync changes from Task<IReadOnlyList<ApplicationView>> to:
+Task<Result<IReadOnlyList<ApplicationView>, DomainError>> ListAsync(
+    ApplicationListFilters filters, CancellationToken cancellationToken);
+
+// IServicingModule.ListAsync changes from Task<IReadOnlyList<LoanView>> to:
+Task<Result<IReadOnlyList<LoanView>, DomainError>> ListAsync(
+    LoanListFilters filters, CancellationToken cancellationToken);
+// and gains:
+Task<Result<IReadOnlyList<DisbursementIntentView>, DomainError>> ListDisbursementIntentsAsync(
     DisbursementIntentFilters filters, CancellationToken cancellationToken);
-Task<IReadOnlyList<LoanTimelineEntry>?> GetLoanTimelineAsync(
+Task<Result<IReadOnlyList<LoanTimelineEntry>, DomainError>> GetLoanTimelineAsync(
     LoanId id, int limit, int offset,
-    CancellationToken cancellationToken);   // null when the loan is missing; limit 1–101; newest first
+    CancellationToken cancellationToken);   // NotFound when the loan is missing; limit 1–101; newest first
 
 public sealed record DisbursementIntentFilters(
     DisbursementIntentState? State, Guid? SourceReference, int Limit, int Offset);   // Limit 1–101; order: Id
@@ -339,8 +346,8 @@ public sealed record LoanTimelineEntry(long Version, string EventType, LocalDate
 ```
 
 - The timeline reads the loan's append-only history ([ADR-0004](adr/0004-append-only-history.md)): `StreamVersion`, `Type`, `OccurredAt` and `RecordedAt`, newest version first, at most `Limit` rows from `Offset`. It exposes no payload, command id or correlation id. The history is never loaded whole.
-- Existing callers of the two filter records pass `Limit` and `Offset`; the M2 tests and `ApplicationSamples` move to named arguments in M3-C3 or M3-06.
-- The facades return up to `Limit` rows and reject a `Limit` outside 1–101 or a negative `Offset` with `ValidationError`. The API validates its own bound first (`limit` 1–100) and then requests `limit + 1` rows; it returns the first `limit` and sets `nextOffset` to `offset + limit` only when the extra row came back. Tests cover a full page with exactly one more row (`nextOffset` set), a full page with none (`null`), `limit` 100 against the facade maximum, and the same for the timeline.
+- Existing callers of the two filter records pass `Limit` and `Offset`, and callers of the two `ListAsync` methods handle the `Result`. The M2 tests and `ApplicationSamples` move to named arguments in M3-C3.
+- The facades return up to `Limit` rows. A `Limit` outside 1–101 or a negative `Offset` returns `ValidationError` as a failed `Result`, and a missing loan on the timeline returns `NotFound` (ADR-0006); the API maps both, so nothing throws. The API validates its own bound first (`limit` 1–100) and then requests `limit + 1` rows; it returns the first `limit` and sets `nextOffset` to `offset + limit` only when the extra row came back. Tests cover a full page with exactly one more row (`nextOffset` set), a full page with none (`null`), `limit` 100 against the facade maximum, and the same for the timeline.
 - Reporting-style aggregates (counts by state, portfolio totals) are not added. They arrive with Reporting in M4.
 
 ## Open items
