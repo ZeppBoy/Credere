@@ -48,6 +48,8 @@ Each entry has: question, options considered, owner, by-when (if any).
 
 **Owner.** Human, before M3 kickoff.
 
+**Decision for M3 (2026-12-16).** Option (c), owner decision D1 of the [M3 plan](plans/m3.md), approved as recommended on [#122](https://github.com/ZeppBoy/Credere/issues/122#issuecomment-7777196545). OpenIddict runs inside `Credere.Api` as a development-only issuer; NextAuth and ASP.NET Core JWT bearer stay. Issuer, audience, permissions, provisioning and token handling are in [ADR-0014](adr/0014-m3-api-auth.md) and [`api.md`](api.md#authorization). The "IdentityServer" wording in the roadmap and the frontend doc is replaced. The question stays listed until the issuer exists (M3-05), then moves to Resolved.
+
 **Recommendation.** (c) OpenIddict. Open source, light, demonstrates OAuth2 correctly without licensing friction.
 
 ---
@@ -92,6 +94,8 @@ Each entry has: question, options considered, owner, by-when (if any).
 - (c) tRPC or OpenAPI-generator with a full fetch client.
 
 **Owner.** Human, before M3 UI kickoff.
+
+**Decision for M3 (2026-12-16).** Option (b), owner decision D3 of the [M3 plan](plans/m3.md), approved as recommended on [#122](https://github.com/ZeppBoy/Credere/issues/122#issuecomment-7777196545). `openapi-typescript` generates the types from the API's ASP.NET Core OpenAPI output in M3, not M4, with pinned tooling and a drift check. The new dependency is recorded in [ADR-0014](adr/0014-m3-api-auth.md). The question stays listed until the tooling lands (M3-C4), then moves to Resolved.
 
 **Recommendation.** (b).
 
