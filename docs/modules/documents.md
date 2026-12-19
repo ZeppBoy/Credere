@@ -6,7 +6,7 @@ Documents generates an agreement on disbursement, a receipt for each recorded pa
 
 ## Public contract
 
-`IDocumentsModule.cs` lives at the root of `src/Credere.Modules.Documents/`. `DocumentsModule.cs` registers it through `AddDocumentsModule`. M3-C3 places the DTOs in `Contracts/` as listed in [the issue](https://github.com/ZeppBoy/Credere/issues/123). They use Core money, percentages, terms and immutable schedules, NodaTime dates and instants, and the Shared command marker. Only Documents defines `DocumentId`. References to loans, payments and source applications are opaque GUIDs with no cross-schema foreign keys.
+`IDocumentsModule.cs` lives at the root of `src/Credere.Modules.Documents/`. `DocumentsModule.cs` registers it through `AddDocumentsModule`. Under [ADR-0012](../adr/0012-module-contract-file-layout.md), shared DTOs live in `Contracts/` and each generation command lives with its slice under `Application/Commands/`. The DTOs use Core money, percentages, terms and immutable schedules, NodaTime dates and instants, and the Shared command marker. Only Documents defines `DocumentId`. References to loans, payments and source applications are opaque GUIDs with no cross-schema foreign keys.
 
 ```csharp
 public interface IDocumentsModule
@@ -43,13 +43,18 @@ public sealed record GenerateReceipt(
 
 public sealed record LoanAgreementData(
     Guid SourceReference, int AcceptedTermsVersion, Instant AcceptedAt, string Product,
-    Money Principal, Percentage NominalRate, LoanTerm Term, string DayCountConvention,
-    PaymentFrequency Frequency, string Repayment, LocalDate DisbursementDate,
-    LocalDate FirstPaymentDate, AmortizationSchedule Schedule, AgreementDisclosure Disclosure);
+    AgreementTerms AcceptedTerms, AgreementTerms DisbursedTerms, AgreementDisclosure Disclosure);
+
+public sealed record AgreementTerms(
+    Money Principal, Percentage NominalRate, LoanTerm Term, IReadOnlyList<ContractFee> Fees);
+
+public sealed record ContractFee(string Code, int? PaymentIndex, Money Amount);
 
 public sealed record AgreementDisclosure(
-    string BorrowerName, string CreditorName, Percentage DisclosedAprc,
-    Money TotalPayable, string Assumptions, string Jurisdiction, string TemplateVersion);
+    string BorrowerName, string CreditorName, Percentage DisclosedAprc, Money TotalPayable,
+    LocalDate AssumedDisbursementDate, LocalDate AssumedFirstPaymentDate,
+    string DayCountConvention, PaymentFrequency Frequency, string Repayment,
+    string Jurisdiction, string TemplateVersion);
 
 public sealed record ReceiptData(
     LocalDate EffectiveDate, Money Amount, Money FeesAllocated, Money PastDueInterestAllocated,
@@ -68,8 +73,8 @@ Use [ADR-0006](../adr/0006-error-semantics.md) and sealed public errors derived 
 
 | Result | Meaning |
 |---|---|
-| `ValidationError` | Empty ids, missing snapshot fields, invalid versions, inconsistent currencies or a disclosure with more than two meaningful decimal places. |
-| `ConflictingTerms` | Accepted terms, dated schedule or disclosure do not match. Never substitute a newer version. |
+| `ValidationError` | Empty ids, missing snapshot fields, invalid versions, inconsistent currencies within a snapshot or a disclosure with more than two meaningful decimal places. |
+| `ConflictingTerms` | Principal, nominal rate, term or contractual fees differ between acceptance and disbursement, or a pending command id was reused with different inputs. |
 | `ConcurrencyConflict` | Another writer still owns the reservation and no successful receipt is visible. Retry the same command. |
 | `NotFound("Document", id.Value)` | No committed metadata for this id, for either lookup. |
 | `DocumentTooLarge` (`document-too-large`) | The renderer exceeded the byte limit. Publish nothing. |
@@ -86,14 +91,17 @@ The [host adapters](../architecture.md#crossing-a-module-boundary) copy these fi
 |---|---|
 | Automatic command and correlation ids | Publisher's `EventId` and `CorrelationId`. For a schedule request the caller supplies the command and correlation ids. |
 | `LoanReference`, `PaymentReference` | Servicing's `LoanId.Value` and, for receipts, `PaymentId.Value`. |
-| `SourceReference`, `AcceptedTermsVersion`, `Product`, `Principal`, `NominalRate`, `Term` | Origination fixes the application id, version and terms at acceptance. Servicing copies them from the intent into `LoanDisbursed`. |
-| `AcceptedAt`, `BorrowerName` | [Origination](origination.md#accepted-inputs-for-documents) owns the acceptance instant and applicant name for that exact version. Exclude birth date, income, debt and underwriting rationale. |
-| `DayCountConvention`, `Frequency`, `Repayment`, `DisbursementDate`, `FirstPaymentDate`, `Schedule` | [Servicing](servicing.md#document-inputs) freezes product settings and dates in `LoanDisbursed` and persists the original ordered schedule in the same transaction. Copy the repayment enum name verbatim. |
-| `CreditorName`, `Jurisdiction`, `TemplateVersion` | The owner-approved, versioned creditor and disclosure template for these terms. Pin the selection with the disclosure. The applicant's country and server culture do not determine jurisdiction. |
-| `DisclosedAprc`, `TotalPayable`, `Assumptions` | Required from the approved disclosure for those terms and dated cash flows. The APRC field is Core's `AprcResult.Disclosed` in percent units. **Source pending owner decision** below. |
+| `SourceReference`, `AcceptedTermsVersion` | Servicing carries the accepted application id and version from the intent into `LoanDisbursed`. Use both to fetch the exact [Origination snapshot](origination.md#accepted-inputs-for-documents). |
+| `AcceptedAt`, `Product`, `BorrowerName`, `AcceptedTerms` | Origination supplies the acceptance instant, product code, name from submission, principal, nominal rate, term and contractual fees. Exclude birth date, income, debt and underwriting rationale. |
+| `DisbursedTerms` | [Servicing](servicing.md#document-inputs) supplies principal, nominal rate, term and contractual fees at disbursement. Use these only for comparison. |
+| `DisclosedAprc`, `TotalPayable`, `AssumedDisbursementDate`, `AssumedFirstPaymentDate`, `DayCountConvention`, `Frequency`, `Repayment` | Origination freezes Core's `AprcResult.Disclosed` in percent units, total payable and the assumptions at acceptance. Preserve those exact values. |
+| `CreditorName`, `Jurisdiction`, `TemplateVersion` | Origination pins the owner-approved creditor and template selection with the disclosure. The applicant's country and server culture do not determine jurisdiction. |
+| `GenerateSchedule.Schedule` | Servicing owns the original dated rows committed at disbursement. Only the separate schedule PDF uses these rows. |
 | All `ReceiptData` fields | Servicing's `PaymentRecorded` supplies effective date, amount, the nine like-named `Allocation` fields and the resulting `State` enum name. Preserve excess for return separately from allocated amounts. Never query subsequent balances. |
 
-**Open prerequisite for D5.** M2 has the Core calculator but no persisted disclosure. [The source question on #121](https://github.com/ZeppBoy/Credere/issues/121#issuecomment-7776801951) proposes binding an approved disclosure to the application version and verifying it against the actual disbursement. No cash flows, charges, totals or values may be inferred. If inputs are missing or mismatched, leave the agreement delivery pending, report the reason without personal data and emit no document. The owner must review the final template and jurisdiction before M3-01 renders an agreement. The fields above specify the data handoff and do not certify a complete legal template.
+**Agreement validation.** The host copies each producer's terms into Documents-owned records. Documents compares principal (including currency), nominal rate, term and fees only. Compare fees by code, payment index and money value including currency, preserving multiplicity regardless of collection order. Copy collections into immutable storage. A different actual disbursement or first payment date never invalidates the disclosure. Do not compare the actual schedule with the assumed cash flows. The agreement always prints the accepted figures and labels the dates as assumptions.
+
+Missing inputs or a terms mismatch leave the delivery unacknowledged. Report the reason without personal data and publish nothing. The [owner's D5 decision](https://github.com/ZeppBoy/Credere/issues/121#issuecomment-7778298609) requires a separate vectors-first Origination task before agreement generation and owner review of the final template and jurisdiction before rendering. The snapshot alone does not establish legal compliance.
 
 ## Integration events
 
@@ -113,8 +121,8 @@ Use a new outbox id for the generated event and the command's correlation id. Co
 
 `Application/Ports/` separates the internal typed PDF renderer, SQL generation store and blob store. The renderer takes a validated snapshot, pinned layout and explicit culture. It writes to a bounded output stream. The SQL port owns reservations, receipts, finalization and committed reads. The blob port inserts by reserved id, reads back bytes and supports conditional cleanup. Keep QuestPDF, EF and Mongo types inside their implementations.
 
-- `Rendering/LoanAgreement/` prints the approved disclosures and original schedule. [Directive (EU) 2023/2225](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32023L2225), Article 21(1), especially points (g) and (h), covers agreement information. Article 30 and Annex III, Part I, remark (d) govern the APR calculation and precision. Print [Credere's disclosed percentage](../domain/aprc.md#rounding) with exactly two decimal places, including trailing zeros. Never round the solver's raw fraction or calculate a new APRC.
-- `Rendering/AmortizationSchedule/` prints the same original rows in index order, including dates, balances, capitalised interest, interest due, principal due and total payment. A request uses `IServicingModule.GetScheduleAsync` through the host.
+- `Rendering/LoanAgreement/` prints the accepted terms, disclosure and stated assumptions. [Directive (EU) 2023/2225](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32023L2225), Article 21(1), especially points (g) and (h), covers agreement information. Article 30 and Annex III, Part I, remark (d) govern the APR calculation and precision. Print [Credere's disclosed percentage](../domain/aprc.md#rounding) with exactly two decimal places, including trailing zeros. Never round the solver's raw fraction or calculate a new APRC.
+- `Rendering/AmortizationSchedule/` prints the actual disbursement schedule in index order, including dates, balances, capitalised interest, interest due, principal due and total payment. A request uses `IServicingModule.GetScheduleAsync` through the host.
 - `Rendering/PaymentReceipt/` prints the payment reference, date, amount, allocation, excess and resulting balances from the event.
 - Every page carries Credere, type, loan reference, layout version and page numbering. Keep the selected culture and layout stable across recovery.
 
@@ -135,4 +143,4 @@ Only the final SQL transaction publishes a document. Metadata queries never join
 
 - Compare Verify.Xunit snapshots of extracted text for all three PDFs. Check every printed row, disclosed APRC, allocations, excess, footer and page breaks against approved inputs. Inspect rendered pages for clipping. Snapshot acceptance requires owner review.
 - Against real SQL Server and MongoDB, exercise the size boundary, concurrent commands, rollback, restart at each write boundary, lost acknowledgements, a stale writer racing cleanup, missing bytes and same-length corruption. Verify one visible document, one successful receipt and one event per handler and command.
-- Replay committed events after subsequent payments and changed product settings. Verify stable snapshots, no second receipt for excess or payoff, and no agreement on missing or mismatched inputs.
+- Replay committed events after subsequent payments and changed product settings. Verify stable snapshots and no second receipt for excess or payoff. Change each of principal, nominal rate, term and fees separately and expect rejection. Shift actual dates and verify the agreement keeps the disclosed figures and assumptions while the schedule PDF uses the actual rows. A missing disclosure must prevent publication.

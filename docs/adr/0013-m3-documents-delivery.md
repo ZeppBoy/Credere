@@ -18,9 +18,11 @@ Extend the [M2 host handoff](0011-m2-module-contracts.md) to the API host for `A
 
 ### D5 — Preserve the input at the business event
 
-Bind the agreement to the exact accepted version and the schedule fixed at disbursement. Preserve the approved disclosure, including Core's two-place `AprcResult.Disclosed`. The receipt reproduces the recorded allocation. Use private, immutable source records for additional agreement data and keep the published v1 events unchanged. Documents receives a complete [snapshot](../modules/documents.md#snapshot-ownership) and performs no financial calculation or Reporting lookup.
+Under the [owner's disclosure decision](https://github.com/ZeppBoy/Credere/issues/121#issuecomment-7778298609), Origination computes the disclosure when the borrower accepts. A separate vectors-first task owns this calculation. Agreement generation depends on that task and on owner review of the jurisdiction and template.
 
-This decision does not establish a source for financial values absent from M2. [The disclosure source](https://github.com/ZeppBoy/Credere/issues/121#issuecomment-7776801951) needs owner confirmation. Missing inputs block agreement generation.
+- **Inputs.** Use the approved `DecidedTerms` for the application and version, contractual fees and the product assumptions fixed for acceptance. Origination needs the assumed disbursement and first payment dates, day count, frequency and repayment method to establish the dated cash flows. Never derive assumptions from a later treasury confirmation.
+- **Outputs.** Use Core's `IAprcCalculator` for APRC. Persist `AprcResult.Disclosed`, total amount payable, fees and assumptions with the accepted version, history, receipt and outbox event in one transaction. The [Origination contract](../modules/origination.md#accepted-inputs-for-documents) specifies the proposed event change. Keep the underwriting `DecidedTerms` unchanged and publish the disclosure alongside those terms in `ApplicationAccepted` v2. This avoids changing `ApplicationDecided` or letting the caller supply calculated figures. Upcast v1 for intent delivery without inventing a disclosure.
+- **Agreement.** [Documents](../modules/documents.md#snapshot-ownership) compares principal, nominal rate, term and fees. Only a difference in one of those four terms constitutes a mismatch. The agreement retains the original figures and assumptions even if disbursement happens on a different date. Servicing supplies the actual dated rows for the separate schedule PDF. The receipt reproduces the recorded allocation. Documents performs no financial calculation or Reporting lookup.
 
 ## Consequences
 

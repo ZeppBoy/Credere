@@ -178,11 +178,11 @@ M2 verified the [acceptance handoff](modules/servicing.md#handoff-from-originati
 
 | Committed event | Subscriber key and command | Translation |
 |---|---|---|
-| Origination `ApplicationAccepted` v1 | `Servicing.RegisterDisbursementIntent` | Map application id value, terms version, product value and accepted principal, nominal rate and term to the [intent command](modules/servicing.md#handoff-from-origination). Treasury confirmation remains a separate command. |
-| Servicing `LoanDisbursed` v1 | `Documents.GenerateLoanAgreement` | Copy the loan id value and the [immutable agreement inputs](modules/documents.md#snapshot-ownership) for the source reference and accepted version. Require the original disbursement schedule and matching disclosure. |
+| Origination `ApplicationAccepted` v2 or upcast v1 | `Servicing.RegisterDisbursementIntent` | Map application id value, terms version, product value and accepted principal, nominal rate and term to the [intent command](modules/servicing.md#handoff-from-origination). Treasury confirmation remains a separate command. |
+| Servicing `LoanDisbursed` v1 | `Documents.GenerateLoanAgreement` | Copy the loan id value and the [immutable agreement inputs](modules/documents.md#snapshot-ownership) for the source reference and accepted version. Supply both sets of terms for Documents to compare. Preserve the accepted disclosure regardless of actual dates. |
 | Servicing `PaymentRecorded` v1 | `Documents.GenerateReceipt` | Copy loan and payment id values, effective date, amount, every allocation and resulting balance, excess and state. Neither `LoanPaidOff` nor `PaymentExcessRecorded` triggers another receipt. |
 
-Schedule PDF generation is an explicit request. The host maps the original schedule from Servicing to `GenerateSchedule`. No event triggers that command. The three existing payloads stay at v1. Private snapshot projections add no fields to the outbox JSON. A future breaking change requires owner approval, a version bump, an upcaster and a publisher doc update.
+Schedule PDF generation is an explicit request. The host maps the original schedule from Servicing to `GenerateSchedule`. No event triggers that command. The separate vectors-first Origination task introduces [acceptance v2 and its v1 upcaster](modules/origination.md#accepted-inputs-for-documents). Both versions use one subscription and the same receipt key. Servicing events stay at v1. A future breaking change requires owner approval, a version bump, an upcaster and a publisher doc update.
 
 ## 7. Outbox and dispatch
 
@@ -219,7 +219,7 @@ The publisher deserializes by stored type and `EventVersion`, applies approved u
 
 These paths expand the named reader and producer entries in [M3-C3 and M3-04](plans/m3.md#contract-tasks). Add the applicable paths to each task's ownership file.
 
-- **M3-C3** defines `src/Credere.Shared/IntegrationEvents/{CommittedEvent,ICommittedOutboxReader}.cs` and the publisher snapshot DTOs under their existing `Contracts/` paths. Shared uses only the BCL. Attach the readers and snapshot query to the [Origination](modules/origination.md#accepted-inputs-for-documents) and [Servicing](modules/servicing.md#document-inputs) facades with their implementations in M3-04 so both facades compile without stubs.
+- **M3-C3** defines `src/Credere.Shared/IntegrationEvents/{CommittedEvent,ICommittedOutboxReader}.cs` and the publisher snapshot DTOs under their existing `Contracts/` paths. Shared uses only the BCL. M3-C3 defines the disclosure DTOs. The separate financial task owns calculation, persistence and the switch to v2 publication with its upcaster. Agreement generation depends on it. Attach the readers and snapshot query to the [Origination](modules/origination.md#accepted-inputs-for-documents) and [Servicing](modules/servicing.md#document-inputs) facades with their implementations in M3-04 so both facades compile without stubs.
 - **M3-04** owns the following additional paths for the facade members, scoped readers, immutable input projections, delivery acknowledgements and their generated migrations. Restrict changes to this delivery work. The API adapters and real SQL tests remain in the [issue's host paths](https://github.com/ZeppBoy/Credere/issues/128).
 
 ```text

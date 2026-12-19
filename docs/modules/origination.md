@@ -205,23 +205,53 @@ Events live in `src/Credere.Modules.Origination/IntegrationEvents/`. Every event
 
 ### Accepted inputs for Documents
 
-**Planned (M3).** Keep `ApplicationAccepted` v1 unchanged. The [committed reader](../architecture.md#7-outbox-and-dispatch) and the following projection belong to `IOriginationModule`. The projection is a private delivery input for the host. It is never an additional public integration event or an HTTP application lookup.
+**Planned (M3).** [D5](https://github.com/ZeppBoy/Credere/issues/121#issuecomment-7778298609) assigns the disclosure to Origination at acceptance. The calculation, its reference cases and persistence belong to a separate vectors-first task. M3-C1 specifies the contract only.
+
+#### Acceptance and publication
+
+1. Check the command receipt and validate the approved state and requested terms version. Use that version's `DecidedTerms` and product. The borrower and HTTP client supply neither calculated values nor cash flows.
+2. Freeze the contractual fees, assumed disbursement and first payment dates, interest day count, payment frequency and repayment method from approved, versioned inputs available to Origination. The financial task must establish those inputs and their sources before implementation. Never query Servicing or infer dates from the clock.
+3. Origination prepares Core's `AprcRequest` with the single net drawdown and dated borrower payments including applicable charges. Call `IAprcCalculator.Calculate` and retain `AprcResult.Disclosed` in percent units. Calculate the total amount payable under the separately verified rules. The interest day count describes the assumed schedule. Core owns the [APRC time basis](../domain/aprc.md#time-intervals).
+4. Commit the disclosure keyed by `(ApplicationId, TermsVersion)` with the accepted state, history, receipt and one outbox row. Pin the creditor, jurisdiction and template version in the private snapshot. Missing inputs or a failed calculation cannot produce a successful acceptance. Retry and history replay use the committed values without recalculation.
+
+Proposed v2 payload for owner review under [ADR-0013](../adr/0013-m3-documents-delivery.md). Keep the three-field `DecidedTerms` and `ApplicationDecided` v1 unchanged. Extend only the accepted version by placing `Disclosure` beside `AcceptedTerms`. This separates the underwriting input from the acceptance result.
 
 ```csharp
-// Contracts/AcceptedPartySnapshot.cs
-public sealed record AcceptedPartySnapshot(
+public sealed record ContractFee(string Code, int? PaymentIndex, Money Amount);
+
+public sealed record AcceptedDisclosure(
+    Percentage DisclosedAprc, Money TotalPayable, IReadOnlyList<ContractFee> Fees,
+    LocalDate AssumedDisbursementDate, LocalDate AssumedFirstPaymentDate,
+    string DayCountConvention, PaymentFrequency Frequency, string Repayment);
+
+[Version(2)] public sealed record ApplicationAccepted(
+    Guid EventId, LoanApplicationId ApplicationId, ProductCode Product, int TermsVersion,
+    DecidedTerms AcceptedTerms, AcceptedDisclosure? Disclosure,
+    Instant AcceptedAt, Guid CorrelationId) : IIntegrationEvent;
+```
+
+A fee identifies the contracted charge and its amount at drawdown (`PaymentIndex` absent) or at a scheduled payment (its row index). Freeze the collection by value. An explicit empty collection means no fees. An unknown fee schedule is missing input. This shape gives no authority to introduce a fee, choose charge treatment or select a date convention.
+
+The publisher reads the original v1 shape above by stored version. Its upcaster preserves every field, including all ids and `AcceptedAt`, and sets `Disclosure` to null only for v1. New v2 writes require a complete disclosure. A v2 row with no disclosure is invalid. Never rewrite old rows, emit both versions for one command or compute historical values with today's settings. Apply the same distinction on history replay. The [intent mapping](servicing.md#handoff-from-origination) consumes the common fields of either version. Keep applicant and template data off the acceptance event.
+
+#### Host projection
+
+Expose the [committed reader](../architecture.md#7-outbox-and-dispatch) and a version-specific query on `IOriginationModule`. Only the host delivery adapter uses the projection. It is neither an integration event nor an HTTP resource.
+
+```csharp
+// Contracts/AcceptedAgreementSnapshot.cs
+public sealed record AcceptedAgreementSnapshot(
     LoanApplicationId ApplicationId, int TermsVersion, Instant AcceptedAt,
-    ProductCode Product, DecidedTerms AcceptedTerms, string BorrowerName);
+    ProductCode Product, DecidedTerms AcceptedTerms, AcceptedDisclosure Disclosure,
+    string BorrowerName, string CreditorName, string Jurisdiction, string TemplateVersion);
 
 // IOriginationModule
 ICommittedOutboxReader<ApplicationAccepted> AcceptedApplications { get; }
-Task<Result<AcceptedPartySnapshot, DomainError>> GetAcceptedPartyAsync(
+Task<Result<AcceptedAgreementSnapshot, DomainError>> GetAcceptedAgreementAsync(
     LoanApplicationId id, int termsVersion, CancellationToken cancellationToken);
 ```
 
-Build the projection from the committed acceptance and the immutable applicant name supplied at submission, keyed by application and accepted version. Read the original history within Origination. Expose only the name from the applicant snapshot. Never include income, debt, birth date or the decision rationale. Return `NotFound` for absent acceptance and `StaleTermsVersion` for a different version. Never substitute current applicant details.
-
-The host uses `ApplicationAccepted` alone for [intent registration](servicing.md#handoff-from-origination). For a later disbursement it uses `SourceReference` as the application id value and requires the exact version. [Disclosure provenance](documents.md#snapshot-ownership) remains open on #121. M2's `DecidedTerms` contains no disclosed APRC.
+On `LoanDisbursed`, the host maps `SourceReference` and `AcceptedTermsVersion` to the lookup key. Read the committed acceptance, its disclosure and the immutable name from submission. Exclude income, debt, birth date and rationale. Return `StaleTermsVersion` for a different version and `NotFound` for absent acceptance or missing disclosure, including legacy v1 without a snapshot. Leave [agreement delivery](documents.md#snapshot-ownership) pending in either case.
 
 ## Integration events consumed
 
