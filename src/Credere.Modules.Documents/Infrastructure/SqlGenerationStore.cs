@@ -35,12 +35,24 @@ internal sealed class SqlGenerationStore(
         return row?.Snapshot();
     }
 
-    // Always take this lock before checking the receipt. HOLDLOCK covers a missing key too.
-    // No SQL transaction spans Mongo I/O or rendering.
-    private static Task<PendingRow?> LockAsync(
-        DocumentsDbContext db, GenerationKey key, CancellationToken cancellationToken) =>
-        db.PendingWrites.FromSql($"SELECT * FROM [documents].[PendingWrites] WITH (UPDLOCK, HOLDLOCK)")
-            .SingleOrDefaultAsync(row => row.Type == key.Type && row.CommandId == key.CommandId, cancellationToken);
+    // A range lock on a missing row also locks unrelated commands in the same index gap.
+    // Serialize this handler and command until transaction end, even when there is no row yet.
+    // Keep the update lock on existing rows to coordinate with the expired-lease scanner.
+    internal static async Task<PendingRow?> LockAsync(
+        DocumentsDbContext db, GenerationKey key, CancellationToken cancellationToken)
+    {
+        var resource = $"documents.PendingWrites/{key.Type}/{key.CommandId:N}";
+        await db.Database.ExecuteSqlAsync($"""
+            DECLARE @status int;
+            EXEC @status = sys.sp_getapplock @Resource = {resource},
+                @LockMode = 'Exclusive', @LockOwner = 'Transaction';
+            IF @status < 0 THROW 51000, 'Document reservation lock unavailable.', 1;
+            """, cancellationToken).ConfigureAwait(false);
+
+        return await db.PendingWrites.FromSql($"SELECT * FROM [documents].[PendingWrites] WITH (UPDLOCK, FORCESEEK)")
+            .SingleOrDefaultAsync(row => row.Type == key.Type && row.CommandId == key.CommandId, cancellationToken)
+            .ConfigureAwait(false);
+    }
 
     private static void Renew(PendingRow row, Instant now)
     {
