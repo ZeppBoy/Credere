@@ -154,8 +154,13 @@ type Decision = {
 };
 
 // POST /applications/{id}/acceptance
-type AcceptTermsRequest = { termsVersion: number };   // 422 stale-terms-version when it is not current
+type AcceptTermsRequest = {
+  termsVersion: number;              // 422 stale-terms-version when it is not current
+  assumedDisbursementDate: string;   // required, yyyy-MM-dd; entered by the operator
+};
 ```
+
+`assumedDisbursementDate` is the date the borrower's disclosure assumes for drawdown. The operator enters it, and the API never supplies a default (see Conventions, Dates). A missing, null or malformed value returns 400 with `errors.assumedDisbursementDate`, the same shape as any other field error, and nothing is written. Origination derives the first payment date from it, so the request carries no payment date. The acceptance instant (`AcceptedAt`) comes from the host clock and is not a request field. The workbench pre-fills the field with the next business day in Europe/Kyiv, where a business day is Monday to Friday and M3 knows no public holidays. That is a recorded limitation: the operator can change the date, and the API treats a prefilled and a typed value alike. The decision is on [#143](https://github.com/ZeppBoy/Credere/issues/143#issuecomment-7913565882) and #151.
 
 Recording acceptance can also fail with a 400 whose `errors` holds a `disclosure` entry: Origination computes the disclosure when the borrower accepts (the "Accepted inputs for Documents" section of [origination.md](modules/origination.md), added by M3-C1 in #138), and missing inputs or a rejected calculation leave the application `Approved` with nothing written. The cause is configuration, not the request, so the message tells the operator to contact an administrator and the same request can be retried once the inputs exist.
 
@@ -300,7 +305,7 @@ One operator drives the journey that the Playwright test in M3-10 follows. Each 
 |---|---|---|---|
 | 1. Application exists | `POST /applications` | `applications.submit` | Demo data, created through the endpoint; no M3 screen |
 | 2. Approve | `POST /applications/{id}/decision` | `applications.decide` | Operator |
-| 3. Record borrower acceptance | `POST /applications/{id}/acceptance` | `applications.accept` | Operator, on the borrower's behalf (no borrower login in M3) |
+| 3. Record borrower acceptance | `POST /applications/{id}/acceptance` with `termsVersion` and `assumedDisbursementDate` | `applications.accept` | Operator, on the borrower's behalf (no borrower login in M3). The form pre-fills the date; the operator confirms or changes it |
 | 4. Intent appears | none: host delivers `ApplicationAccepted` | none | System |
 | 5. Confirm disbursement | `POST /disbursement-intents/{id}/disbursement` | `loans.disburse` | Operator in the treasury role |
 | 6. Agreement generated | none: host delivers `LoanDisbursed` | none | System |

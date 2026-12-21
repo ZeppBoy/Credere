@@ -129,7 +129,10 @@ public sealed record DecideApplication(
     Guid CorrelationId) : ICommand;
 
 public sealed record AcceptTerms(
-    Guid CommandId, LoanApplicationId Id, int TermsVersion, Guid CorrelationId) : ICommand;
+    Guid CommandId, LoanApplicationId Id, int TermsVersion,
+    LocalDate AssumedDisbursementDate,   // Entered by the operator. The host rejects a missing or malformed value
+                                         // before it builds the command, because default(LocalDate) is a real date.
+    Guid CorrelationId) : ICommand;
 
 public sealed record WithdrawApplication(
     Guid CommandId, LoanApplicationId Id, string Reason, Guid CorrelationId) : ICommand;
@@ -209,16 +212,22 @@ Events live in `src/Credere.Modules.Origination/IntegrationEvents/`. Every event
 
 #### Acceptance and publication
 
-1. Check the command receipt and validate the approved state and requested terms version. Use that version's `DecidedTerms` and product. The borrower and HTTP client supply neither calculated values nor cash flows.
-2. Freeze the contractual fees, assumed disbursement and first payment dates, interest day count, payment frequency and repayment method from approved, versioned inputs available to Origination. The financial task must establish those inputs and their sources before implementation. Never query Servicing or infer dates from the clock.
+1. Check the command receipt and validate the approved state and the requested terms version. Use that version's `DecidedTerms` and product. The borrower and HTTP client supply neither calculated values nor cash flows. The only date they supply is the assumed disbursement date.
+2. Freeze the disclosure inputs from the sources the owner approved on [#143](https://github.com/ZeppBoy/Credere/issues/143#issuecomment-7913565882):
+   - **Assumed disbursement date.** The explicit `AssumedDisbursementDate` of the command, entered by the operator. It is not configuration. Persist it with the disclosure.
+   - **First payment date.** Derived by Origination from the assumed disbursement date by the product rule: one period after disbursement, with Credere's [D4 month-end convention](../domain/aprc.md#time-intervals). It is neither configuration nor manual input, and it is persisted with the disclosure.
+   - **Product conventions** (interest day count, payment frequency, repayment method and the contractual fee list, which is explicitly empty when there are no fees). Origination-owned configuration keyed by product code and accepted terms version.
+   - **Creditor details, jurisdiction and template id.** Versioned host configuration. The creditor is a fictitious demo bank. Jurisdiction and template follow the decision on [#125](https://github.com/ZeppBoy/Credere/issues/125).
+
+   Never query Servicing, and derive no disclosure input from the clock. The injected `IClock` supplies audit timestamps only: `AcceptedAt`, the history row, the outbox row and the receipt time.
 3. Origination prepares Core's `AprcRequest` with the single net drawdown and dated borrower payments including applicable charges. Call `IAprcCalculator.Calculate` and retain `AprcResult.Disclosed` in percent units. Calculate the total amount payable under the separately verified rules. The interest day count describes the assumed schedule. Core owns the [APRC time basis](../domain/aprc.md#time-intervals).
 4. Commit the disclosure keyed by `(ApplicationId, TermsVersion)` with the accepted state, history, receipt and one outbox row. Pin the creditor, jurisdiction and template version in the private snapshot. Retries that find a receipt and history replays reuse the committed values without recalculation.
 
-**Failed acceptance.** Missing disclosure inputs for the approved version or a calculation rejected by Core return `ValidationError` on `disclosure` with a sanitized reason through the existing `Result<Unit, DomainError>`. [ADR-0006](../adr/0006-error-semantics.md) maps this to HTTP 400. Configuration errors and storage failures remain operational exceptions. Recheck the receipt before returning a rejection in case a concurrent duplicate succeeded.
+**Failed acceptance.** A missing or malformed assumed disbursement date never reaches the module: the host rejects it at the transport edge ([api.md](../api.md#applications-origination)). Missing configured inputs for the approved version or a calculation rejected by Core return `ValidationError` on `disclosure` with a sanitized reason, through the existing `Result<Unit, DomainError>`. [ADR-0006](../adr/0006-error-semantics.md) maps this to HTTP 400. Configuration errors and storage failures remain operational exceptions. Recheck the receipt before returning a rejection in case a concurrent duplicate succeeded.
 
 A disclosure validation failure leaves the application in `Approved` at the same version and writes no disclosure, history, receipt or event. Retrying the same `CommandId` checks the receipt first. Without one, reload the current state and repeat the state and version checks before recalculating. Test a failure followed by corrected inputs and a successful retry, then replay that success and verify a single publication.
 
-Proposed v2 payload for owner review under [ADR-0013](../adr/0013-m3-documents-delivery.md). Keep the three-field `DecidedTerms` and `ApplicationDecided` v1 unchanged. Extend only the accepted version by placing `Disclosure` beside `AcceptedTerms`. This separates the underwriting input from the acceptance result.
+Approved v2 payload under [ADR-0013](../adr/0013-m3-documents-delivery.md): the owner approved `ApplicationAccepted` v2 with the v1 upcaster on [#138](https://github.com/ZeppBoy/Credere/pull/138#issuecomment-7874556206). The implementation is pending on [#143](https://github.com/ZeppBoy/Credere/issues/143). Keep the three-field `DecidedTerms` and `ApplicationDecided` v1 unchanged. Extend only the accepted version by placing `Disclosure` beside `AcceptedTerms`. This separates the underwriting input from the acceptance result.
 
 ```csharp
 public sealed record ContractFee(string Code, int? PaymentIndex, Money Amount);

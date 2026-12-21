@@ -19,7 +19,7 @@ The `web/` directory contains a Next.js 15 (App Router) app that serves as a ban
 |---|---|---|
 | `/` | M3 | Dashboard: loans past due or in grace, disbursements awaiting confirmation, approved applications awaiting acceptance. Built from list queries only; portfolio totals arrive with Reporting in M4. |
 | `/applications` | M3 | List applications with filters (status, submitted date, product). |
-| `/applications/[id]` | M3 | Detail: terms, applicant snapshot. Three separate steps with their own actions and permissions: underwriting decision (approve or decline), recording the borrower's acceptance, and confirming disbursement once the intent exists. |
+| `/applications/[id]` | M3 | Detail: terms, applicant snapshot. Three separate steps with their own actions and permissions: underwriting decision (approve or decline), recording the borrower's acceptance, and confirming disbursement once the intent exists. The acceptance form has a required date field for the assumed disbursement date. It starts at the next business day in Europe/Kyiv (Monday to Friday, with no public holidays in M3, a recorded limitation), the operator may change it, and a 400 on `assumedDisbursementDate` shows under that field. The UI does not compute or send a first payment date. |
 | `/applications/[id]` (+ AI panel) | M6 | Inline credit-decisioning recommendation with rationale. |
 | `/loans` | M3 | List loans with filters. |
 | `/loans/[id]` | M3 | Detail: lifecycle timeline, schedule, documents; activate (before the first payment), record-payment and request-schedule-PDF actions. |
