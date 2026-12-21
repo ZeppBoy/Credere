@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test": "node --experimental-strip-types --test app/api/auth/*.test.mjs",
     "api:generate": "node ../src/Credere.Api/OpenApi/generate-api-contract.mjs",
     "api:check": "node ../src/Credere.Api/OpenApi/generate-api-contract.mjs --check"
   },
