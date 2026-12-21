@@ -9,7 +9,8 @@ Each milestone in the [roadmap](../roadmap.md) gets a plan here before work star
 | M1 — Core math + shared primitives | [`m1.md`](m1.md) | Approved |
 | M2 — Origination + Servicing | [`m2.md`](m2.md) | Approved |
 | M3 — Documents + Banker UI | [`m3.md`](m3.md) | Approved |
-| M4–M7 | [Outline below](#later-milestones-outline) | Outline |
+| M4 — Reporting, Batch and Outbox | [`m4.md`](m4.md) | Proposed |
+| M5–M7 | [Outline below](#later-milestones-outline) | Outline |
 
 ## The shape of every milestone plan
 
@@ -19,18 +20,11 @@ Each milestone in the [roadmap](../roadmap.md) gets a plan here before work star
 4. **Close-out (serial, coordinator).** Mutation and coverage gates, the architecture tests, `docs/status.md`, the roadmap acceptance check, and the milestone tag.
 5. **Next plan.** A task `M<n+1>-P` writes the next milestone's plan. It depends on this milestone's last contract task, so it runs alongside the fan-out and the next plan is ready for approval when this milestone closes. Plans aren't written further ahead than that: each depends on contracts and decisions the milestone before it settles.
 
-Each task row gives: id, goal, dependencies, gating decision, owned paths, relative size, and whether vectors come first. A plan is written with `**Status:** Approved` and goes through a PR that the owner must approve, because `docs/plans/` is a CODEOWNERS path: merging it is the approval. When it lands on `main`, the `Plan issues` workflow runs `scripts/plan_issues.py` to create its issues and labels and moves the tasks with nothing pending to `ready` (run the script by hand with `--dry-run` to preview, or `--show <ID>` to print one brief). The [dependency graph](m1.md#dependency-graph) shows the critical path, so implementers and the owner know which work and which reviews to prioritise.
+Each task row lists the id, goal, dependencies, gating decision, owned paths, relative size and whether vectors come first. A Proposed draft creates no issues. The owner approves the PR that sets `**Status:** Approved` under `docs/plans/`. On merge to `main`, the `Plan issues` workflow runs `scripts/plan_issues.py` to create issues and labels. Tasks with no dependencies or decisions pending move to `ready`. Preview the list with `--dry-run` or print one brief with `--show <ID>`. The [dependency graph](m1.md#dependency-graph) shows the critical path, so implementers and the owner know which work and which reviews to prioritise.
 
 ## Later milestones (outline)
 
 This outline shows where each milestone can run in parallel and what has to be settled first. It is not a task list. Contract gaps already visible in the docs are listed, so the contract task can fix them before fan-out.
-
-### M4 — Reporting, Batch and Outbox
-
-- **Decisions:** open question #4 (batch scheduling).
-- **Contract task:** projection tables and the dispatcher's handler-registration contract.
-- **Fan-out:** Reporting projections split by publishing module (one implementer each for Origination's and Servicing's events) ∥ `OutboxDispatcher` and the daily accrual and aging job.
-- **Serial at the end:** the batch-idempotency tests (Docker).
 
 ### M5 — MCP server
 
