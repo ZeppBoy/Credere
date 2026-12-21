@@ -24,6 +24,8 @@
     <PackageVersion Include="MongoDB.Driver" Version="3.9.0" />
     <!-- Transitive through Microsoft.Data.SqlClient; pin a patched .NET 10 release (#105). -->
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+    <!-- Transitive through Microsoft.IdentityModel.Tokens (JwtBearer, OpenIddict); 10.0.2 is in the range of GHSA-jhxf-6qff-p2jg (fixed in 10.0.16). -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 
     <!-- Documents -->
     <PackageVersion Include="QuestPDF" Version="2025.7.0" />
