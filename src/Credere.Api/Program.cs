@@ -1,3 +1,5 @@
+using Credere.Api.Composition;
+using Credere.Api.OpenApi;
 using Credere.Modules.Ai;
 using Credere.Modules.Documents;
 using Credere.Modules.Origination;
@@ -16,12 +18,18 @@ builder.Services
     .AddReportingModule(builder.Configuration)
     .AddAiModule(builder.Configuration);
 
-builder.Services.AddOpenApi();
+builder.Services
+    .AddCredereAuthentication(builder.Configuration)
+    .AddCredereEventDelivery(builder.Configuration);
+
+builder.Services.AddCredereOpenApi();
 
 var app = builder.Build();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 app.MapOpenApi();
+
+app.MapCredereEndpoints();
 
 await app.RunAsync().ConfigureAwait(false);

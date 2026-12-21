@@ -26,3 +26,4 @@ ADRs are append-only. When a decision changes, we add a new ADR that supersedes 
 - [0011 — M2 module contracts: handoff, payment excess, aging, business dates, accrual and payoff](0011-m2-module-contracts.md)
 - [0012 — File layout for public module contracts (amends 0008)](0012-module-contract-file-layout.md)
 - [0013 — Document storage, committed delivery and immutable inputs](0013-m3-documents-delivery.md)
+- [0014 — M3 API, authentication and OpenAPI-to-TypeScript contract](0014-m3-api-auth.md)
