@@ -26,7 +26,7 @@ builder.Services.AddCredereOpenApi();
 
 var app = builder.Build();
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/health", () => TypedResults.Ok(new HealthResponse("ok")));
 
 app.MapOpenApi();
 

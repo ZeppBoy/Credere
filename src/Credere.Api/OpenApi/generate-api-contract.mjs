@@ -32,6 +32,10 @@ if (unknown.length > 0) {
   process.exit(2);
 }
 
+// A failure the script reports itself. Throwing, rather than calling process.exit, lets the
+// finally block at the end remove the scratch directory before the process ends.
+class ContractError extends Error {}
+
 function run(command, args) {
   const result = spawnSync(command, args, {
     cwd: repoRoot,
@@ -39,8 +43,7 @@ function run(command, args) {
     shell: process.platform === 'win32' && command.endsWith('.cmd'),
   });
   if (result.error || result.status !== 0) {
-    console.error(`Command failed: ${command} ${args.join(' ')}`);
-    process.exit(result.status ?? 1);
+    throw new ContractError(`Command failed: ${command} ${args.join(' ')}`);
   }
 }
 
@@ -71,8 +74,7 @@ try {
   ]);
   const generatedSpec = join(workDirectory, 'credere-api.json');
   if (!existsSync(generatedSpec)) {
-    console.error(`The build did not write ${generatedSpec}.`);
-    process.exit(1);
+    throw new ContractError(`The build did not write ${generatedSpec}.`);
   }
   const spec = normalize(readFileSync(generatedSpec, 'utf8'));
   const normalizedSpec = join(workDirectory, 'normalized.json');
@@ -89,8 +91,9 @@ try {
     if (read(specPath) !== spec) stale.push('docs/openapi/credere-api.json');
     if (read(typesPath) !== types) stale.push('web/lib/generated/api.d.ts');
     if (stale.length > 0) {
-      console.error(`Out of date: ${stale.join(', ')}. Run \`pnpm --dir web api:generate\` and commit the result.`);
-      process.exit(1);
+      throw new ContractError(
+        `Out of date: ${stale.join(', ')}. Run \`pnpm --dir web api:generate\` and commit the result.`,
+      );
     }
     console.log('The OpenAPI description and the generated types are current.');
   } else {
@@ -100,6 +103,10 @@ try {
     writeFileSync(typesPath, types);
     console.log('Wrote docs/openapi/credere-api.json and web/lib/generated/api.d.ts.');
   }
+} catch (error) {
+  if (!(error instanceof ContractError)) throw error;
+  console.error(error.message);
+  process.exitCode = 1;
 } finally {
   rmSync(workDirectory, { recursive: true, force: true });
 }

@@ -25,7 +25,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["HealthResponse"];
+                    };
                 };
             };
         };
@@ -40,7 +42,13 @@ export interface paths {
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: never;
+    schemas: {
+        /** @description The body of the anonymous `/health` endpoint. */
+        HealthResponse: {
+            /** @description Always `ok` while the host is serving requests. */
+            status: string;
+        };
+    };
     responses: never;
     parameters: never;
     requestBodies: never;
