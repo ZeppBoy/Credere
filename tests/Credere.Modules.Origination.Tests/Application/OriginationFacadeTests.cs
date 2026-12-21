@@ -464,13 +464,28 @@ public sealed class OriginationFacadeTests : IAsyncDisposable
 
         var all = await ListAsync(product);
         var approved = await Module.ListAsync(
-            new ApplicationListFilters([LoanApplicationState.Approved], product, null, null), CancellationToken.None);
+            new ApplicationListFilters([LoanApplicationState.Approved], product, null, null, Limit: 101, Offset: 0),
+            CancellationToken.None);
         var none = await Module.ListAsync(
-            new ApplicationListFilters([], product, null, null), CancellationToken.None);
+            new ApplicationListFilters([], product, null, null, Limit: 101, Offset: 0), CancellationToken.None);
 
         all.Select(view => view.Id).Should().BeEquivalentTo([first, second, third]);
-        approved.Should().ContainSingle().Which.Id.Should().Be(second);
-        none.Should().BeEmpty();
+        approved.IsSuccess.Should().BeTrue();
+        none.IsSuccess.Should().BeTrue();
+        approved.Value.Should().ContainSingle().Which.Id.Should().Be(second);
+        none.Value.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(0, 0, "limit")]
+    [InlineData(102, 0, "limit")]
+    [InlineData(1, -1, "offset")]
+    public async Task ListAsync_InvalidBounds_ReturnsValidationError(int limit, int offset, string field)
+    {
+        var filters = new ApplicationListFilters(null, null, null, null, Limit: limit, Offset: offset);
+        var result = await Module.ListAsync(filters, CancellationToken.None);
+
+        result.Error.Should().BeOfType<ValidationError>().Which.Field.Should().Be(field);
     }
 
     private static SubmitApplication NewSubmit(ProductCode? product = null) =>
@@ -502,8 +517,13 @@ public sealed class OriginationFacadeTests : IAsyncDisposable
         return id;
     }
 
-    private Task<IReadOnlyList<ApplicationView>> ListAsync(ProductCode product) =>
-        Module.ListAsync(new ApplicationListFilters(null, product, null, null), CancellationToken.None);
+    private async Task<IReadOnlyList<ApplicationView>> ListAsync(ProductCode product)
+    {
+        var filters = new ApplicationListFilters(null, product, null, null, Limit: 101, Offset: 0);
+        var result = await Module.ListAsync(filters, CancellationToken.None);
+        result.IsSuccess.Should().BeTrue();
+        return result.Value;
+    }
 
     private async Task<List<string>> HistoryTypesAsync(LoanApplicationId id)
     {

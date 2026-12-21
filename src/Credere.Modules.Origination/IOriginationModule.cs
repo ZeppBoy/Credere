@@ -47,7 +47,7 @@ public interface IOriginationModule
     /// <summary>Lists applications that match the filters.</summary>
     /// <param name="filters">The filters applied to the application list.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
-    /// <returns>The matching applications.</returns>
-    Task<IReadOnlyList<ApplicationView>> ListAsync(
+    /// <returns>The matching page, newest first then by id, or a validation error for invalid bounds.</returns>
+    Task<Result<IReadOnlyList<ApplicationView>, DomainError>> ListAsync(
         ApplicationListFilters filters, CancellationToken cancellationToken);
 }

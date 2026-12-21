@@ -90,7 +90,7 @@ internal sealed class OriginationFacade : IOriginationModule
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ApplicationView>> ListAsync(
+    public async Task<Result<IReadOnlyList<ApplicationView>, DomainError>> ListAsync(
         ApplicationListFilters filters,
         CancellationToken cancellationToken)
     {
