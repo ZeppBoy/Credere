@@ -55,11 +55,13 @@ Three hosts share the monolith's binaries but run separately:
 
 | Module | Bounded context | SQL schema | Public interface |
 |---|---|---|---|
-| **Origination** | LoanApplication aggregate; underwriting decision | `origination` | `IOriginationModule` |
-| **Servicing** | Loan aggregate; payments with allocation; aging; payoff; schedule + APRC | `servicing` | `IServicingModule` |
+| **Origination** | LoanApplication aggregate, underwriting and [acceptance disclosure](modules/origination.md#accepted-inputs-for-documents) (planned for M3) | `origination` | `IOriginationModule` |
+| **Servicing** | Loan aggregate, actual disbursement schedule, payment allocation, aging and payoff | `servicing` | `IServicingModule` |
 | **Documents** | PDF generation; blob storage in Mongo; metadata in SQL | `documents` | `IDocumentsModule` |
 | **Reporting** | Dashboard read models (pure event consumer) | `reporting` | `IReportingModule` |
 | **Ai** | Agents, MCP tools, deterministic guardrails; Mongo artifact stores | `ai` | `IAiModule` |
+
+[Credere.Core](domain/aprc.md) owns the APRC solver. In M3, Origination will store the disclosed APRC with the accepted terms version, and Documents will use that disclosure for the agreement ([ADR-0013](adr/0013-m3-documents-delivery.md#d5--preserve-the-input-at-the-business-event)).
 
 ## 3. Dependency rules
 
