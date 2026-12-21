@@ -19,12 +19,18 @@ internal static class DisbursementIntentEndpoints
     {
         api.MapGet("/disbursement-intents", ListAsync)
             .WithName("ListDisbursementIntents")
+            .DescribePaging()
+            .DescribeQuery("state", "Filter by intent state: Pending or Disbursed.")
+            .DescribeQuery("sourceReference", "The application id the intent came from. This is how an application finds its intent.")
             .RequireAuthorization(CredereScopes.LoansRead);
         api.MapGet("/disbursement-intents/{id}", GetAsync)
             .WithName("GetDisbursementIntent")
+            .DescribeNotFound()
             .RequireAuthorization(CredereScopes.LoansRead);
         api.MapPost("/disbursement-intents/{id}/disbursement", DisburseAsync)
             .WithName("DisburseLoan")
+            .DescribeCommand<Wire.DisburseRequest>()
+            .DescribeNotFound()
             .RequireAuthorization(CredereScopes.LoansDisburse);
     }
 

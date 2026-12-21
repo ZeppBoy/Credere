@@ -13,6 +13,7 @@ namespace Credere.Api.Transport.Wire;
 /// <param name="Terms">The accepted terms.</param>
 /// <param name="State">Pending or Disbursed.</param>
 /// <param name="LoanId">The loan the disbursement created, or <see langword="null"/> while pending.</param>
+[JsonNumberHandling(JsonNumberHandling.Strict)]
 public sealed record DisbursementIntent(
     string Id,
     string SourceReference,
@@ -40,6 +41,7 @@ public sealed record LoanCreated(string LoanId);
 /// <param name="RemainingPrincipal">The principal still owed.</param>
 /// <param name="DisbursementDate">The disbursement date.</param>
 /// <param name="DaysPastDue">The days past due, or <see langword="null"/> when none are recorded.</param>
+[JsonNumberHandling(JsonNumberHandling.Strict)]
 public sealed record LoanSummary(
     string Id,
     string SourceReference,
@@ -72,6 +74,7 @@ public sealed record LoanSummary(
 /// <param name="PastDueThreshold">The days past due that make a loan past due.</param>
 /// <param name="DefaultThreshold">The days past due that make a loan defaulted.</param>
 /// <param name="DaysPastDue">The days past due, or <see langword="null"/> when none are recorded.</param>
+[JsonNumberHandling(JsonNumberHandling.Strict)]
 public sealed record Loan(
     string Id,
     string SourceReference,
@@ -123,6 +126,7 @@ public sealed record ScheduleRow(
 /// <param name="EventType">The history event name, such as <c>LoanActivated</c>.</param>
 /// <param name="OccurredAt">The business date.</param>
 /// <param name="RecordedAt">The instant it was recorded, in ISO 8601 UTC.</param>
+[JsonNumberHandling(JsonNumberHandling.Strict)]
 public sealed record TimelineEntry(long Version, string EventType, string OccurredAt, string RecordedAt);
 
 /// <summary>The body of <c>POST /loans/{id}/activation</c>.</summary>

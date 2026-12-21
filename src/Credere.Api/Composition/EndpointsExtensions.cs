@@ -25,7 +25,11 @@ public static class EndpointsExtensions
         // Every endpoint of the group requires an authenticated caller; each route adds the policy of its scope.
         var api = endpoints.MapGroup(BasePath)
             .RequireAuthorization()
-            .AddEndpointFilter<ApiEndpointFilter>();
+            .AddEndpointFilter<ApiEndpointFilter>()
+            .DescribeCorrelationId()
+            .ProducesBodyless(StatusCodes.Status401Unauthorized)
+            .ProducesBodyless(StatusCodes.Status403Forbidden)
+            .ProducesProblemBody(StatusCodes.Status500InternalServerError);
         WorkflowEndpoints.Map(api);
         return endpoints;
     }

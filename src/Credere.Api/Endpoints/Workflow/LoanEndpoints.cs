@@ -19,27 +19,44 @@ internal static class LoanEndpoints
     {
         api.MapGet("/loans", ListAsync)
             .WithName("ListLoans")
+            .DescribePaging()
+            .DescribeQuery("state", "Filter by loan state. Repeat the parameter to match several.", repeatable: true)
+            .DescribeQuery("product", "Filter by product code.")
+            .DescribeQuery("disbursedFrom", "Only loans disbursed on or after this date, yyyy-MM-dd.")
+            .DescribeQuery("disbursedTo", "Only loans disbursed on or before this date, yyyy-MM-dd.")
             .RequireAuthorization(CredereScopes.LoansRead);
         api.MapGet("/loans/{id}", GetAsync)
             .WithName("GetLoan")
+            .DescribeNotFound()
             .RequireAuthorization(CredereScopes.LoansRead);
         api.MapGet("/loans/{id}/schedule", GetScheduleAsync)
             .WithName("GetLoanSchedule")
+            .DescribeNotFound()
             .RequireAuthorization(CredereScopes.LoansRead);
         api.MapGet("/loans/{id}/timeline", GetTimelineAsync)
             .WithName("GetLoanTimeline")
+            .DescribePaging()
+            .DescribeNotFound()
             .RequireAuthorization(CredereScopes.LoansRead);
         api.MapPost("/loans/{id}/activation", ActivateAsync)
             .WithName("ActivateLoan")
+            .DescribeCommand<Wire.ActivateRequest>()
+            .DescribeNotFound()
             .RequireAuthorization(CredereScopes.LoansActivate);
         api.MapPost("/loans/{id}/payments", RecordPaymentAsync)
             .WithName("RecordPayment")
+            .DescribeCommand<Wire.RecordPaymentRequest>()
+            .DescribeNotFound()
             .RequireAuthorization(CredereScopes.LoansPayments);
         api.MapGet("/loans/{id}/payoff-quote", QuotePayoffAsync)
             .WithName("QuotePayoff")
+            .DescribeQuery("payoffDate", "The date to quote the payoff for, yyyy-MM-dd.", required: true)
+            .DescribeNotFound()
             .RequireAuthorization(CredereScopes.LoansRead);
         api.MapPost("/loans/{id}/payoff", ExecutePayoffAsync)
             .WithName("ExecutePayoff")
+            .DescribeCommand<Wire.ExecutePayoffRequest>()
+            .DescribeNotFound()
             .RequireAuthorization(CredereScopes.LoansPayoff);
     }
 

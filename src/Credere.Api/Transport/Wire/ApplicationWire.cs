@@ -12,6 +12,7 @@ namespace Credere.Api.Transport.Wire;
 /// <param name="CountryCode">The two-letter country code.</param>
 /// <param name="MonthlyIncome">The monthly income.</param>
 /// <param name="MonthlyDebtPayments">The monthly debt payments.</param>
+[JsonNumberHandling(JsonNumberHandling.Strict)]
 public sealed record Applicant(
     string ApplicantId,
     string FullName,
@@ -23,12 +24,14 @@ public sealed record Applicant(
 /// <summary>The terms the applicant asked for.</summary>
 /// <param name="Principal">The requested principal.</param>
 /// <param name="TermMonths">The requested term in whole months.</param>
+[JsonNumberHandling(JsonNumberHandling.Strict)]
 public sealed record RequestedTerms(Money Principal, int TermMonths);
 
 /// <summary>The terms an underwriting decision approves.</summary>
 /// <param name="Principal">The approved principal.</param>
 /// <param name="NominalRatePercent">The nominal annual rate in percent units, such as <c>"5"</c> for 5%.</param>
 /// <param name="TermMonths">The approved term in whole months.</param>
+[JsonNumberHandling(JsonNumberHandling.Strict)]
 public sealed record DecidedTerms(Money Principal, string NominalRatePercent, int TermMonths);
 
 /// <summary>An application in a list. It is the only application shape that carries a personal field, the applicant's name.</summary>
@@ -40,6 +43,7 @@ public sealed record DecidedTerms(Money Principal, string NominalRatePercent, in
 /// <param name="State">The application state.</param>
 /// <param name="LastOutcome">The latest underwriting outcome, or <see langword="null"/> before any.</param>
 /// <param name="SubmittedAt">When the application was submitted, an ISO 8601 UTC instant.</param>
+[JsonNumberHandling(JsonNumberHandling.Strict)]
 public sealed record ApplicationSummary(
     string Id,
     string ApplicantName,
@@ -61,6 +65,7 @@ public sealed record ApplicationSummary(
 /// <param name="LastOutcome">The latest underwriting outcome, or <see langword="null"/> before any.</param>
 /// <param name="LastRationale">The operator's rationale for that outcome, or <see langword="null"/>.</param>
 /// <param name="SubmittedAt">When the application was submitted, an ISO 8601 UTC instant.</param>
+[JsonNumberHandling(JsonNumberHandling.Strict)]
 public sealed record Application(
     string Id,
     string Product,
@@ -87,7 +92,7 @@ public sealed record ApplicationCreated(string Id);
 /// <param name="Outcome">One of <c>Approve</c>, <c>Decline</c> and <c>HumanReview</c>.</param>
 /// <param name="Rationale">The operator's rationale. It must not hold personal data beyond what the application shows.</param>
 /// <param name="FinalTerms">The approved terms: required for <c>Approve</c> and absent otherwise.</param>
-public sealed record DecideApplicationRequest(string Outcome, string Rationale, DecidedTerms? FinalTerms);
+public sealed record DecideApplicationRequest(string Outcome, string Rationale, DecidedTerms? FinalTerms = null);
 
 /// <summary>The recorded underwriting decision.</summary>
 /// <param name="Id">The application id.</param>
@@ -96,6 +101,7 @@ public sealed record DecideApplicationRequest(string Outcome, string Rationale, 
 /// <param name="FinalTerms">The approved terms, or <see langword="null"/>.</param>
 /// <param name="TermsVersion">The version of the terms after the decision.</param>
 /// <param name="State">The application state after the decision.</param>
+[JsonNumberHandling(JsonNumberHandling.Strict)]
 public sealed record Decision(
     string Id,
     [property: JsonConverter(typeof(JsonStringEnumConverter<DecisionOutcome>))] DecisionOutcome Outcome,

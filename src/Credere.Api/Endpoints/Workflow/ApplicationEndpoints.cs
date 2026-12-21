@@ -17,15 +17,24 @@ internal static class ApplicationEndpoints
     {
         api.MapGet("/applications", ListAsync)
             .WithName("ListApplications")
+            .DescribePaging()
+            .DescribeQuery("state", "Filter by application state. Repeat the parameter to match several.", repeatable: true)
+            .DescribeQuery("product", "Filter by product code.")
+            .DescribeQuery("submittedAfter", "Only applications submitted after this ISO 8601 UTC instant.")
+            .DescribeQuery("submittedBefore", "Only applications submitted before this ISO 8601 UTC instant.")
             .RequireAuthorization(CredereScopes.ApplicationsRead);
         api.MapGet("/applications/{id}", GetAsync)
             .WithName("GetApplication")
+            .DescribeNotFound()
             .RequireAuthorization(CredereScopes.ApplicationsRead);
         api.MapPost("/applications", SubmitAsync)
             .WithName("SubmitApplication")
+            .DescribeCommand<Wire.SubmitApplicationRequest>()
             .RequireAuthorization(CredereScopes.ApplicationsSubmit);
         api.MapPost("/applications/{id}/decision", DecideAsync)
             .WithName("DecideApplication")
+            .DescribeCommand<Wire.DecideApplicationRequest>()
+            .DescribeNotFound()
             .RequireAuthorization(CredereScopes.ApplicationsDecide);
     }
 
