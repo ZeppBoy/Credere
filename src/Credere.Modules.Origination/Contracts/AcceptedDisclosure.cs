@@ -21,4 +21,32 @@ public sealed record AcceptedDisclosure(
         get;
         init => field = Array.AsReadOnly(value.ToArray());
     } = Array.AsReadOnly(Fees.ToArray());
+
+    /// <summary>Compares the complete acceptance snapshot, including its original fee sequence.</summary>
+    public bool Equals(AcceptedDisclosure? other) =>
+        ReferenceEquals(this, other) ||
+        (other is not null && DisclosedAprc == other.DisclosedAprc && TotalPayable == other.TotalPayable &&
+            AssumedDisbursementDate == other.AssumedDisbursementDate &&
+            AssumedFirstPaymentDate == other.AssumedFirstPaymentDate &&
+            DayCountConvention == other.DayCountConvention && Frequency == other.Frequency &&
+            Repayment == other.Repayment && Fees.SequenceEqual(other.Fees));
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(DisclosedAprc);
+        hash.Add(TotalPayable);
+        hash.Add(AssumedDisbursementDate);
+        hash.Add(AssumedFirstPaymentDate);
+        hash.Add(DayCountConvention);
+        hash.Add(Frequency);
+        hash.Add(Repayment);
+        foreach (var fee in Fees)
+        {
+            hash.Add(fee);
+        }
+
+        return hash.ToHashCode();
+    }
 }

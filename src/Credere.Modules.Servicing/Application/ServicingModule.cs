@@ -70,11 +70,13 @@ internal sealed class ServicingModule(IServiceScopeFactory scopeFactory) : IServ
     public Task<Result<IReadOnlyList<LoanView>, DomainError>> ListAsync(LoanListFilters filters, CancellationToken cancellationToken) =>
         InScopeAsync((provider, token) => provider.GetRequiredService<ListLoansHandler>().HandleAsync(filters, token), cancellationToken);
 
+    /// <inheritdoc />
     public Task<Result<IReadOnlyList<DisbursementIntentView>, DomainError>> ListDisbursementIntentsAsync(
         DisbursementIntentFilters filters, CancellationToken cancellationToken) =>
         InScopeAsync((provider, token) => provider.GetRequiredService<ListDisbursementIntentsHandler>()
             .HandleAsync(filters, token), cancellationToken);
 
+    /// <inheritdoc />
     public Task<Result<IReadOnlyList<LoanTimelineEntry>, DomainError>> GetLoanTimelineAsync(
         LoanId id, int limit, int offset, CancellationToken cancellationToken) =>
         InScopeAsync((provider, token) => provider.GetRequiredService<GetLoanTimelineHandler>()

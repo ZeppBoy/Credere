@@ -1,4 +1,6 @@
 using Credere.Core.Results;
+using Credere.Core.Schedules;
+using Credere.Core.ValueObjects;
 using Credere.Modules.Origination.Application.Commands.AcceptTerms;
 using Credere.Modules.Origination.Application.Commands.DecideApplication;
 using Credere.Modules.Origination.Application.Commands.SubmitApplication;
@@ -486,6 +488,34 @@ public sealed class OriginationFacadeTests : IAsyncDisposable
         var result = await Module.ListAsync(filters, CancellationToken.None);
 
         result.Error.Should().BeOfType<ValidationError>().Which.Field.Should().Be(field);
+    }
+
+    [Fact]
+    public void AcceptedDisclosure_ReconstructedSnapshot_ComparesAllFieldsAndTheStoredFeeSequence()
+    {
+        // Equality inputs only, from AprcCalculatorTests.Calculate_ExactMidpoint_RoundsDisclosureUp
+        // and the Level30E360_24m date fixture. This test computes no disclosure.
+        var first = new ContractFee(nameof(ContractFee), null, Eur(50m));
+        var second = first with { PaymentIndex = 1 };
+        var fees = new List<ContractFee> { first, second };
+        var snapshot = new AcceptedDisclosure(
+            new Percentage(3.13m), Eur(1_074m), fees, new LocalDate(2026, 1, 15), new LocalDate(2026, 2, 15),
+            "30E/360", PaymentFrequency.Monthly, "InterestOnlyBullet");
+        var replay = snapshot with { Fees = [first with { }, second] };
+        fees.Clear();
+
+        snapshot.Fees.Should().Equal(first, second);
+        replay.Should().Be(snapshot);
+        replay.GetHashCode().Should().Be(snapshot.GetHashCode());
+        (snapshot with { Fees = [second, first] }).Should().NotBe(snapshot);
+        (snapshot with { Fees = [first with { Amount = Eur(0m) }, second] }).Should().NotBe(snapshot);
+        (snapshot with { DisclosedAprc = Percentage.Zero }).Should().NotBe(snapshot);
+        (snapshot with { TotalPayable = Eur(0m) }).Should().NotBe(snapshot);
+        (snapshot with { AssumedDisbursementDate = snapshot.AssumedFirstPaymentDate }).Should().NotBe(snapshot);
+        (snapshot with { AssumedFirstPaymentDate = snapshot.AssumedDisbursementDate }).Should().NotBe(snapshot);
+        (snapshot with { DayCountConvention = "Act/360" }).Should().NotBe(snapshot);
+        (snapshot with { Frequency = PaymentFrequency.Quarterly }).Should().NotBe(snapshot);
+        (snapshot with { Repayment = "Annuity" }).Should().NotBe(snapshot);
     }
 
     private static SubmitApplication NewSubmit(ProductCode? product = null) =>
