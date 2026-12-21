@@ -63,4 +63,6 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      # Runs the web tests once web/package.json defines a "test" script (#156).
+      - run: pnpm run --if-present test
       - run: pnpm build
