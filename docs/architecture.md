@@ -275,6 +275,16 @@ builder.Services
     .AddAiModule(builder.Configuration);
 ```
 
+### HTTP surface and authentication (Planned, M3)
+
+`Credere.Api` is the only HTTP entry for `web/`. The wire contract is [`api.md`](api.md); the decisions are in [ADR-0014](adr/0014-m3-api-auth.md).
+
+- Each endpoint maps transport input to one facade command or query and maps the `Result` back through the central mapper of [ADR-0006](adr/0006-error-semantics.md). No business logic lives in the host.
+- M3 adds three host composition methods under `Credere.Api/Composition/`, called once from `Program.cs`: `AddCredereAuthentication` (JWT bearer validation, scope policies and, in development only, the OpenIddict issuer), `MapCredereEndpoints`, and `AddCredereEventDelivery` (ADR-0013, M3-C1).
+- Authentication is configuration: a development issuer inside the API, or an external authority. Either way the API validates standard OIDC bearer tokens with audience `credere-api`, and each action requires its own scope.
+- The issuer's state lives in a host-owned `identity` schema, not in a module. No module references it.
+- The OpenAPI description is generated from the API, committed as `docs/openapi/credere-api.json`, and the TypeScript types in `web/lib/generated/` are generated from it. Both are regenerated, never hand-edited.
+
 ## 9. Cross-cutting concerns
 
 - **Observability:** OpenTelemetry is configured in the host. Every module's `DbContext` is instrumented; every agent / MCP call produces a span.
