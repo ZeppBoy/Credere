@@ -99,7 +99,7 @@ internal sealed partial class AuthorizationCodeClient(HttpClient browser)
     }
 
     internal static async Task<JsonElement> ReadAsync(HttpResponseMessage response) =>
-        JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone();
+        JsonElement.Parse(await response.Content.ReadAsStringAsync());
 
     internal static IReadOnlyList<string> ScopesOf(JsonElement token) =>
         token.GetProperty("scope").GetString()!.Split(' ');
