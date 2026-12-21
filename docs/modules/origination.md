@@ -227,7 +227,7 @@ Events live in `src/Credere.Modules.Origination/IntegrationEvents/`. Every event
 
 A disclosure validation failure leaves the application in `Approved` at the same version and writes no disclosure, history, receipt or event. Retrying the same `CommandId` checks the receipt first. Without one, reload the current state and repeat the state and version checks before recalculating. Test a failure followed by corrected inputs and a successful retry, then replay that success and verify a single publication.
 
-Proposed v2 payload for owner review under [ADR-0013](../adr/0013-m3-documents-delivery.md). Keep the three-field `DecidedTerms` and `ApplicationDecided` v1 unchanged. Extend only the accepted version by placing `Disclosure` beside `AcceptedTerms`. This separates the underwriting input from the acceptance result.
+Approved v2 payload under [ADR-0013](../adr/0013-m3-documents-delivery.md): the owner approved `ApplicationAccepted` v2 with the v1 upcaster on [#138](https://github.com/ZeppBoy/Credere/pull/138#issuecomment-7874556206). The implementation is pending on [#143](https://github.com/ZeppBoy/Credere/issues/143). Keep the three-field `DecidedTerms` and `ApplicationDecided` v1 unchanged. Extend only the accepted version by placing `Disclosure` beside `AcceptedTerms`. This separates the underwriting input from the acceptance result.
 
 ```csharp
 public sealed record ContractFee(string Code, int? PaymentIndex, Money Amount);
