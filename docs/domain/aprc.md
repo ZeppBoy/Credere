@@ -1,8 +1,10 @@
 # APRC — Annual Percentage Rate of Charge
 
-**Status:** Planned (M1).
+**Status:** Core calculator implemented (M1). Acceptance disclosure and agreement rendering planned (M3).
 
-Credere computes the APRC (the "APR" in the directive's wording) for new consumer credit agreements under Directive (EU) 2023/2225. The result is shown to the borrower on the loan agreement and stored on the Loan aggregate as part of the approved terms.
+[Credere.Core](../../src/Credere.Core/Aprc/AprcCalculator.cs) computes the APRC (called APR in Directive (EU) 2023/2225) from dated cash flows for new consumer credit agreements.
+
+Under [ADR-0013 D5](../adr/0013-m3-documents-delivery.md#d5--preserve-the-input-at-the-business-event), [Origination](../modules/origination.md#accepted-inputs-for-documents) will call Core when the borrower accepts the terms. It will store the disclosed APRC, total amount payable and calculation assumptions with that accepted terms version. [Documents](../modules/documents.md#snapshot-ownership) will print those figures on the agreement. [Servicing](../modules/servicing.md#document-inputs) owns the actual schedule at disbursement. The accepted disclosure stays fixed even if the actual disbursement or first payment date differs from the assumption.
 
 ## Authoritative sources
 
