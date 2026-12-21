@@ -94,6 +94,58 @@ public sealed class DocumentStorageTests : IAsyncLifetime, IDisposable
         message.PayloadJson.Should().NotContain(write.Candidate.BlobId.ToString());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Reserve_AnotherKeyIsLocked_ProceedsWithoutWaiting(bool existing)
+    {
+        var other = new GenerationKey(_key.Type, Guid.NewGuid());
+        if (existing)
+        {
+            await ReserveAsync(_key, Token);
+            var previous = await ReserveAsync(other, Token);
+            _clock.Now = previous.ExpiresAt;
+        }
+
+        // The first transaction keeps the production reservation lock until disposal. The second
+        // session must be able to advance even when both keys lie in the same empty index gap.
+        await using var first = new DocumentsDbContext(_options);
+        await using var held = await first.Database.BeginTransactionAsync(Token);
+        var locked = await SqlGenerationStore.LockAsync(first, _key, Token);
+        (locked is not null).Should().Be(existing);
+
+        await using var second = new SqlConnection(first.Database.GetConnectionString());
+        await second.OpenAsync(Token);
+        var options = new DbContextOptionsBuilder<DocumentsDbContext>(_options).UseSqlServer(second).Options;
+        await using var db = new DocumentsDbContext(options);
+        await db.Database.ExecuteSqlAsync($"SET LOCK_TIMEOUT 0", Token);
+        var competing = new SqlGenerationStore(options, _clock, Blobs);
+        var outcome = await competing.ReserveAsync(other, Candidate(other), "en-GB", "original", Token);
+        outcome.Value.Should().BeOfType<GenerationReservation.Acquired>();
+
+        var differentHandler = new GenerationKey(DocumentType.AmortizationSchedule, _key.CommandId);
+        var independent = await competing.ReserveAsync(differentHandler, Candidate(differentHandler), "en-GB", "original", Token);
+        independent.Value.Should().BeOfType<GenerationReservation.Acquired>();
+    }
+
+    [Fact]
+    public async Task RecoveryFailure_WrappedDatabaseErrors_OnlyReportsSafeProviderDetails()
+    {
+        await using var db = new DocumentsDbContext(_options);
+        Func<Task> fail = () => db.Database.ExecuteSqlAsync(
+            $"THROW 51001, 'private database diagnostic', 7", Token);
+        var sql = (await fail.Should().ThrowAsync<SqlException>()).Which;
+        var wrapped = new DbUpdateException("private update context", sql);
+        RecoveryFailure.Describe(wrapped).Should().Be("SqlException 51001, state 7, class 16");
+
+        var document = new BsonDocument("_id", "private duplicate key");
+        await Collection.InsertOneAsync(document, cancellationToken: Token);
+        Func<Task> duplicate = () => Collection.InsertOneAsync(document, cancellationToken: Token);
+        var mongo = (await duplicate.Should().ThrowAsync<MongoWriteException>()).Which;
+        RecoveryFailure.Describe(mongo).Should().Be("MongoWriteException 11000");
+        RecoveryFailure.Describe(new IOException("private context")).Should().Be(nameof(IOException));
+    }
+
     [Fact]
     public async Task Reserve_SimultaneousRequests_OneOwnerAndOnePublication()
     {

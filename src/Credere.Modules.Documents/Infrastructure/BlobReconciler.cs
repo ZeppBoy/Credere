@@ -23,7 +23,7 @@ internal sealed partial class BlobReconciler(
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
-                SweepFailed(logger, ex.GetType().Name);
+                SweepFailed(logger, _cursor, RecoveryFailure.Describe(ex));
             }
         }
         while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false));
@@ -40,7 +40,7 @@ internal sealed partial class BlobReconciler(
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
-                RecoveryFailed(logger, write.Key.CommandId, ex.GetType().Name);
+                RecoveryFailed(logger, write.Key.CommandId, RecoveryFailure.Describe(ex));
             }
         }
 
@@ -53,7 +53,7 @@ internal sealed partial class BlobReconciler(
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
-                CleanupFailed(logger, marker.BlobId, ex.GetType().Name);
+                CleanupFailed(logger, marker.BlobId, RecoveryFailure.Describe(ex));
             }
 
             _cursor = marker.BlobId;
@@ -89,13 +89,12 @@ internal sealed partial class BlobReconciler(
         }
     }
 
-    // Report operation, durable identity and exception type without driver payloads or connection details.
-    [LoggerMessage(1, LogLevel.Error, "Document reconciliation failed ({ErrorType}). Retrying next pass.")]
-    private static partial void SweepFailed(ILogger logger, string errorType);
+    [LoggerMessage(1, LogLevel.Error, "Document reconciliation failed at retirement cursor {Cursor} ({Failure}). Retrying next pass.")]
+    private static partial void SweepFailed(ILogger logger, Guid? cursor, string failure);
 
-    [LoggerMessage(2, LogLevel.Error, "Recovery failed for command {CommandId} ({ErrorType}). Lease will expire.")]
-    private static partial void RecoveryFailed(ILogger logger, Guid commandId, string errorType);
+    [LoggerMessage(2, LogLevel.Error, "Recovery failed for command {CommandId} ({Failure}). Lease will expire.")]
+    private static partial void RecoveryFailed(ILogger logger, Guid commandId, string failure);
 
-    [LoggerMessage(3, LogLevel.Error, "Cleanup failed for retired blob {BlobId} ({ErrorType}). Retaining marker.")]
-    private static partial void CleanupFailed(ILogger logger, Guid blobId, string errorType);
+    [LoggerMessage(3, LogLevel.Error, "Cleanup failed for retired blob {BlobId} ({Failure}). Retaining marker.")]
+    private static partial void CleanupFailed(ILogger logger, Guid blobId, string failure);
 }
