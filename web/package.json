@@ -7,10 +7,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "api:generate": "node ../src/Credere.Api/OpenApi/generate-api-contract.mjs",
+    "api:check": "node ../src/Credere.Api/OpenApi/generate-api-contract.mjs --check"
   },
   "dependencies": {
     "next": "^15.1.0",
+    "next-auth": "4.24.15",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "class-variance-authority": "^0.7.1",
@@ -27,7 +30,9 @@
     "eslint-config-next": "^15.1.0",
     "@tailwindcss/postcss": "^4.0.0",
     "tailwindcss": "^4.0.0",
-    "postcss": "^8.4.49"
+    "postcss": "^8.4.49",
+    "openapi-typescript": "7.13.0",
+    "@playwright/test": "1.66.1"
   },
   "packageManager": "pnpm@9.15.0"
 }

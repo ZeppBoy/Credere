@@ -2,6 +2,10 @@
   <PropertyGroup>
     <Description>Credere HTTP API host. Composition root. Wires modules via their public interfaces.</Description>
     <RootNamespace>Credere.Api</RootNamespace>
+    <!-- Build-time OpenAPI output is off for ordinary builds. The api:generate script of web/package.json turns it on (ADR-0014). -->
+    <OpenApiGenerateDocuments>false</OpenApiGenerateDocuments>
+    <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../../docs/openapi</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name credere-api</OpenApiGenerateDocumentsOptions>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Credere.Core\Credere.Core.csproj" />
@@ -13,7 +17,11 @@
     <ProjectReference Include="..\Credere.Modules.Ai\Credere.Modules.Ai.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" PrivateAssets="all" />
+    <PackageReference Include="OpenIddict.AspNetCore" />
+    <PackageReference Include="OpenIddict.EntityFrameworkCore" />
     <!-- Design time only: lets `dotnet ef` use this project as the startup project (AGENTS.md section 4: already pinned). -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
   </ItemGroup>
