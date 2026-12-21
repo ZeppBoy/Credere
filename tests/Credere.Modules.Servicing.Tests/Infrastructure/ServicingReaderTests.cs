@@ -1,4 +1,5 @@
 using Credere.Modules.Servicing.Application.Queries.GetLoan;
+using Credere.Modules.Servicing.Application.Queries.ListDisbursementIntents;
 using Credere.Modules.Servicing.Application.Queries.ListLoans;
 using Credere.Modules.Servicing.Contracts;
 using FluentAssertions;
@@ -96,7 +97,7 @@ public sealed class ServicingReaderTests
         var middle = (await _driver.DisburseAsync(product, new LocalDate(2026, 3, 10))).LoanId;
         await _driver.DisburseAsync(NewProduct(), new LocalDate(2026, 3, 10));
 
-        var views = await ListAsync(new LoanListFilters(null, product, null, null));
+        var views = await ListAsync(new LoanListFilters(null, product, null, null, Limit: 101, Offset: 0));
 
         views.Select(view => view.Id).Should().Equal(newest, middle, oldest);
     }
@@ -109,8 +110,9 @@ public sealed class ServicingReaderTests
         var active = (await _driver.DisburseAsync(product)).LoanId;
         await _driver.ChangeLoanAsync(active, loan => Succeeded(loan.Activate(ActivateOn(active), new Calendar())));
 
-        var onlyActive = await ListAsync(new LoanListFilters([LoanState.Active], product, null, null));
-        var both = await ListAsync(new LoanListFilters([LoanState.Active, LoanState.Disbursed], product, null, null));
+        var onlyActive = await ListAsync(new LoanListFilters([LoanState.Active], product, null, null, Limit: 101, Offset: 0));
+        var both = await ListAsync(new LoanListFilters(
+            [LoanState.Active, LoanState.Disbursed], product, null, null, Limit: 101, Offset: 0));
 
         onlyActive.Select(view => view.Id).Should().Equal(active);
         both.Select(view => view.Id).Should().BeEquivalentTo([active, disbursed]);
@@ -122,8 +124,8 @@ public sealed class ServicingReaderTests
         var product = NewProduct();
         await _driver.DisburseAsync(product);
 
-        (await ListAsync(new LoanListFilters(null, product, null, null))).Should().HaveCount(1);
-        (await ListAsync(new LoanListFilters([], product, null, null))).Should().BeEmpty();
+        (await ListAsync(new LoanListFilters(null, product, null, null, Limit: 101, Offset: 0))).Should().HaveCount(1);
+        (await ListAsync(new LoanListFilters([], product, null, null, Limit: 101, Offset: 0))).Should().BeEmpty();
     }
 
     [Fact]
@@ -136,10 +138,89 @@ public sealed class ServicingReaderTests
         var atEnd = (await _driver.DisburseAsync(product, new LocalDate(2026, 4, 20))).LoanId;
         var after = (await _driver.DisburseAsync(product, new LocalDate(2026, 4, 21))).LoanId;
 
-        var views = await ListAsync(new LoanListFilters(null, product, new LocalDate(2026, 4, 10), new LocalDate(2026, 4, 20)));
+        var views = await ListAsync(new LoanListFilters(
+            null, product, new LocalDate(2026, 4, 10), new LocalDate(2026, 4, 20), Limit: 101, Offset: 0));
 
         views.Select(view => view.Id).Should().Equal(atEnd, inside, atStart);
         views.Select(view => view.Id).Should().NotContain([before, after]);
+    }
+
+    [Fact]
+    public async Task ListLoansAsync_EqualDates_PagesBySqlIdWithinProduct()
+    {
+        var product = NewProduct();
+        var ids = new List<LoanId>();
+        for (var i = 0; i < 3; i++)
+        {
+            ids.Add((await _driver.DisburseAsync(product)).LoanId);
+        }
+
+        var expected = ids.OrderBy(id => new System.Data.SqlTypes.SqlGuid(id.Value)).ToArray();
+        var filters = new LoanListFilters(null, product, null, null, Limit: 2, Offset: 0);
+        (await ListAsync(filters)).Select(row => row.Id).Should().Equal(expected.Take(2));
+        (await ListAsync(filters with { Offset = 1 })).Select(row => row.Id).Should().Equal(expected.Skip(1));
+        (await ListAsync(filters with { Offset = 3 })).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ListIntentsAsync_SameSource_PagesMatchingVersionsBySqlId()
+    {
+        var first = await _driver.RegisterIntentAsync();
+        var second = await _driver.RegisterIntentAsync(NewIntent(sourceReference: first.SourceReference, termsVersion: 2));
+        await _driver.RegisterIntentAsync();
+        var expected = new[] { first.Id, second.Id }.OrderBy(id => new System.Data.SqlTypes.SqlGuid(id.Value)).ToArray();
+
+        await using var unit = _driver.Unit();
+        var filters = new DisbursementIntentFilters(null, first.SourceReference, Limit: 1, Offset: 0);
+        var page = await unit.Reader.ListIntentsAsync(filters, CancellationToken.None);
+        var next = await unit.Reader.ListIntentsAsync(filters with { Offset = 1 }, CancellationToken.None);
+
+        page.Should().ContainSingle().Which.Id.Should().Be(expected[0]);
+        next.Should().ContainSingle().Which.Id.Should().Be(expected[1]);
+    }
+
+    [Fact]
+    public async Task GetLoanTimelineAsync_TwoEvents_ProjectsHistoryNewestFirstWithinOneLoan()
+    {
+        var (id, _, _) = await _driver.DisburseAsync();
+        await _driver.ChangeLoanAsync(id, loan => Succeeded(loan.Activate(ActivateOn(id), new Calendar())));
+        await _driver.DisburseAsync();
+
+        await using var unit = _driver.Unit();
+        var page = await unit.Reader.GetLoanTimelineAsync(id, 2, 0, CancellationToken.None);
+        var latest = await unit.Reader.GetLoanTimelineAsync(id, 1, 0, CancellationToken.None);
+        var last = await unit.Reader.GetLoanTimelineAsync(id, 2, 1, CancellationToken.None);
+
+        page!.Select(row => row.Version).Should().Equal(2L, 1L);
+        latest!.Should().ContainSingle().Which.Should().Be(page![0]);
+        last!.Should().ContainSingle().Which.Should().Be(page[1]);
+        page[0].EventType.Should().Be("LoanActivated");
+        page[0].OccurredAt.Should().Be(ActivatedOn);
+        page[1].OccurredAt.Should().Be(DisbursedOn);
+        page[1].RecordedAt.Should().Be(_clock.GetCurrentInstant());
+        unit.Db.ChangeTracker.Entries().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetLoanTimelineAsync_MaximumPage_DistinguishesLookaheadFromFullFinalPage()
+    {
+        var (id, _, _) = await _driver.DisburseAsync();
+        await _driver.ChangeLoanAsync(id, loan =>
+        {
+            Succeeded(loan.Activate(ActivateOn(id), new Calendar()));
+            // Disbursement, activation and 99 daily postings on the existing Level30E360_24m loan.
+            for (var day = 1; day <= 99; day++)
+            {
+                Succeeded(loan.AccrueInterest(AccrueOn(id, ActivatedOn.PlusDays(day)), Calculator));
+            }
+        });
+
+        await using var unit = _driver.Unit();
+        var first = await unit.Reader.GetLoanTimelineAsync(id, 101, 0, CancellationToken.None);
+        var last = await unit.Reader.GetLoanTimelineAsync(id, 101, 1, CancellationToken.None);
+
+        first!.Select(row => row.Version).Should().Equal(Enumerable.Range(1, 101).Reverse().Select(i => (long)i));
+        last!.Should().Equal(first!.Skip(1));
     }
 
     private async Task<IReadOnlyList<LoanView>> ListAsync(LoanListFilters filters)

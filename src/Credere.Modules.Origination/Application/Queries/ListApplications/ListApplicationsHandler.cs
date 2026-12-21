@@ -1,3 +1,4 @@
+using Credere.Core.Results;
 using Credere.Modules.Origination.Application.Queries.GetApplication;
 using Credere.Modules.Origination.Infrastructure;
 
@@ -20,8 +21,24 @@ internal sealed class ListApplicationsHandler
     /// <param name="filters">The filters. See <see cref="ApplicationReader.ListAsync"/> for their semantics.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The matching views, newest submission first.</returns>
-    public Task<IReadOnlyList<ApplicationView>> HandleAsync(
+    public async Task<Result<IReadOnlyList<ApplicationView>, DomainError>> HandleAsync(
         ApplicationListFilters filters,
-        CancellationToken cancellationToken) =>
-        _reader.ListAsync(filters, cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(filters);
+        if (filters.Limit is < 1 or > 101)
+        {
+            return Result<IReadOnlyList<ApplicationView>, DomainError>.Failure(
+                new ValidationError("limit", "Must be between 1 and 101."));
+        }
+
+        if (filters.Offset < 0)
+        {
+            return Result<IReadOnlyList<ApplicationView>, DomainError>.Failure(
+                new ValidationError("offset", "Must be non-negative."));
+        }
+
+        var page = await _reader.ListAsync(filters, cancellationToken).ConfigureAwait(false);
+        return Result<IReadOnlyList<ApplicationView>, DomainError>.Success(page);
+    }
 }

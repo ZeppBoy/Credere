@@ -11,6 +11,8 @@ using Credere.Modules.Servicing.Application.Commands.RegisterDisbursementIntent;
 using Credere.Modules.Servicing.Application.Commands.Restructure;
 using Credere.Modules.Servicing.Application.Commands.WriteOff;
 using Credere.Modules.Servicing.Application.Queries.GetLoan;
+using Credere.Modules.Servicing.Application.Queries.GetLoanTimeline;
+using Credere.Modules.Servicing.Application.Queries.ListDisbursementIntents;
 using Credere.Modules.Servicing.Application.Queries.ListLoans;
 using Credere.Modules.Servicing.Application.Queries.QuotePayoff;
 using Credere.Modules.Servicing.Contracts;
@@ -65,8 +67,20 @@ internal sealed class ServicingModule(IServiceScopeFactory scopeFactory) : IServ
     /// Lists loans newest disbursement first, with ID as the tie-breaker. Both date bounds are inclusive.
     /// A null state list matches every state, and an empty list matches none.
     /// </summary>
-    public Task<IReadOnlyList<LoanView>> ListAsync(LoanListFilters filters, CancellationToken cancellationToken) =>
-        InScopeAsync((provider, token) => provider.GetRequiredService<ServicingReader>().ListLoansAsync(filters, token), cancellationToken);
+    public Task<Result<IReadOnlyList<LoanView>, DomainError>> ListAsync(LoanListFilters filters, CancellationToken cancellationToken) =>
+        InScopeAsync((provider, token) => provider.GetRequiredService<ListLoansHandler>().HandleAsync(filters, token), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<IReadOnlyList<DisbursementIntentView>, DomainError>> ListDisbursementIntentsAsync(
+        DisbursementIntentFilters filters, CancellationToken cancellationToken) =>
+        InScopeAsync((provider, token) => provider.GetRequiredService<ListDisbursementIntentsHandler>()
+            .HandleAsync(filters, token), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<IReadOnlyList<LoanTimelineEntry>, DomainError>> GetLoanTimelineAsync(
+        LoanId id, int limit, int offset, CancellationToken cancellationToken) =>
+        InScopeAsync((provider, token) => provider.GetRequiredService<GetLoanTimelineHandler>()
+            .HandleAsync(id, limit, offset, token), cancellationToken);
 
     public Task<DisbursementIntentView?> GetDisbursementIntentAsync(
         DisbursementIntentId id, CancellationToken cancellationToken) =>

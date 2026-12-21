@@ -8,8 +8,12 @@ namespace Credere.Modules.Origination.Application.Queries.ListApplications;
 /// <param name="Product">The product key.</param>
 /// <param name="SubmittedAfter">The optional lower bound for the submission timestamp.</param>
 /// <param name="SubmittedBefore">The optional upper bound for the submission timestamp.</param>
+/// <param name="Limit">Maximum rows to return, from 1 to 101 including lookahead.</param>
+/// <param name="Offset">Number of matching rows to skip, starting at zero.</param>
 public sealed record ApplicationListFilters(
     IReadOnlyList<LoanApplicationState>? States,
     ProductCode? Product,
     Instant? SubmittedAfter,
-    Instant? SubmittedBefore);
+    Instant? SubmittedBefore,
+    int Limit,
+    int Offset);

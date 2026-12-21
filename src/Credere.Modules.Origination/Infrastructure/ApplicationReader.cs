@@ -33,11 +33,11 @@ internal sealed class ApplicationReader
 
     /// <summary>Lists application views, newest submission first.</summary>
     /// <param name="filters">
-    /// The filters, all optional. A <see langword="null"/> state list matches every state and an empty one matches none.
+    /// The page and optional filters. A <see langword="null"/> state list matches every state and an empty one matches none.
     /// <c>SubmittedAfter</c> is inclusive and <c>SubmittedBefore</c> is exclusive, so adjacent windows do not overlap.
     /// </param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The matching views, ordered by submission time and then by id. The list is not paged.</returns>
+    /// <returns>The matching page of views, ordered by submission time and then by id.</returns>
     public async Task<IReadOnlyList<ApplicationView>> ListAsync(
         ApplicationListFilters filters,
         CancellationToken cancellationToken)
@@ -70,6 +70,8 @@ internal sealed class ApplicationReader
         var rows = await query
             .OrderByDescending(row => row.SubmittedAt)
             .ThenBy(row => row.Id)
+            .Skip(filters.Offset)
+            .Take(filters.Limit)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         return rows.Select(LoanApplicationRowMapper.ToView).ToList();

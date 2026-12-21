@@ -13,6 +13,7 @@ using Credere.Modules.Servicing.Application.Commands.Recover;
 using Credere.Modules.Servicing.Application.Commands.RegisterDisbursementIntent;
 using Credere.Modules.Servicing.Application.Commands.Restructure;
 using Credere.Modules.Servicing.Application.Commands.WriteOff;
+using Credere.Modules.Servicing.Application.Queries.ListDisbursementIntents;
 using Credere.Modules.Servicing.Application.Queries.ListLoans;
 using Credere.Modules.Servicing.Application.Queries.QuotePayoff;
 using Credere.Modules.Servicing.Contracts;
@@ -38,6 +39,36 @@ namespace Credere.Modules.Servicing.Tests.Application;
 public sealed class ServicingModuleTests(SqlServerFixture fixture)
 {
     private static CancellationToken TestToken => CancellationToken.None;
+
+    [Theory]
+    [InlineData(0, 0, "limit")]
+    [InlineData(102, 0, "limit")]
+    [InlineData(1, -1, "offset")]
+    public async Task PagedQueries_InvalidBounds_ReturnValidationErrorBeforeLookup(int limit, int offset, string field)
+    {
+        await using var provider = CreateProvider(NewProduct());
+        var module = provider.GetRequiredService<IServicingModule>();
+        var loans = await module.ListAsync(
+            new LoanListFilters(null, null, null, null, Limit: limit, Offset: offset), TestToken);
+        var intents = await module.ListDisbursementIntentsAsync(
+            new DisbursementIntentFilters(null, null, Limit: limit, Offset: offset), TestToken);
+        var timeline = await module.GetLoanTimelineAsync(NewLoanId(), limit, offset, TestToken);
+
+        loans.Error.Should().BeOfType<ValidationError>().Which.Field.Should().Be(field);
+        intents.Error.Should().BeOfType<ValidationError>().Which.Field.Should().Be(field);
+        timeline.Error.Should().BeOfType<ValidationError>().Which.Field.Should().Be(field);
+    }
+
+    [Fact]
+    public async Task GetLoanTimelineAsync_MissingLoan_ReturnsNotFound()
+    {
+        await using var provider = CreateProvider(NewProduct());
+        var module = provider.GetRequiredService<IServicingModule>();
+        var id = NewLoanId();
+        var result = await module.GetLoanTimelineAsync(id, 101, 0, TestToken);
+
+        result.Error.Should().Be(new NotFound("Loan", id.Value));
+    }
 
     [Fact]
     public async Task RegisterDisbursementIntentAsync_ConcurrentDeliveryAndRepeatedTerms_KeepOneIntent()
@@ -102,12 +133,24 @@ public sealed class ServicingModuleTests(SqlServerFixture fixture)
         loan.Frequency.Should().Be(frequency);
         loan.Repayment.Should().Be(repayment);
 
+        var filters = new DisbursementIntentFilters(
+            DisbursementIntentState.Disbursed, registration.SourceReference, Limit: 101, Offset: 0);
+        Succeeded(await module.ListDisbursementIntentsAsync(filters, TestToken))
+            .Should().ContainSingle().Which.LoanId.Should().Be(id);
+        Succeeded(await module.ListDisbursementIntentsAsync(filters with { State = DisbursementIntentState.Pending }, TestToken))
+            .Should().BeEmpty();
+        Succeeded(await module.GetLoanTimelineAsync(id, 101, 0, TestToken))
+            .Should().ContainSingle().Which.EventType.Should().Be("LoanDisbursed");
+        Succeeded(await module.GetLoanTimelineAsync(id, 1, 1, TestToken)).Should().BeEmpty();
+
         var schedule = await module.GetScheduleAsync(id, TestToken);
         schedule!.Rows[0].PaymentDate.Should().Be(FirstDueDate);
         (await module.GetDisbursementIntentAsync(intent.Id, TestToken))!.LoanId.Should().Be(id);
-        (await module.ListAsync(new LoanListFilters([LoanState.Disbursed], registration.Product, DisbursedOn, DisbursedOn), TestToken))
-            .Should().ContainSingle().Which.Should().Be(loan);
-        (await module.ListAsync(new LoanListFilters([], registration.Product, null, null), TestToken)).Should().BeEmpty();
+        var loans = new LoanListFilters(
+            [LoanState.Disbursed], registration.Product, DisbursedOn, DisbursedOn, Limit: 101, Offset: 0);
+        Succeeded(await module.ListAsync(loans, TestToken)).Should().ContainSingle().Which.Should().Be(loan);
+        var noStates = new LoanListFilters([], registration.Product, null, null, Limit: 101, Offset: 0);
+        Succeeded(await module.ListAsync(noStates, TestToken)).Should().BeEmpty();
 
         (await PublishedAsync(registration.CorrelationId, TestToken)).Should().ContainSingle().Which
             .Should().BeOfType<Published.LoanDisbursed>().Which.AcceptedTermsVersion
@@ -135,7 +178,8 @@ public sealed class ServicingModuleTests(SqlServerFixture fixture)
         (await module.DisburseAsync(command, TestToken)).Should().Be(result);
 
         (await module.GetDisbursementIntentAsync(intent.Id, TestToken))!.State.Should().Be(DisbursementIntentState.Pending);
-        (await module.ListAsync(new LoanListFilters(null, registration.Product, null, null), TestToken)).Should().BeEmpty();
+        var filters = new LoanListFilters(null, registration.Product, null, null, Limit: 101, Offset: 0);
+        Succeeded(await module.ListAsync(filters, TestToken)).Should().BeEmpty();
         (await PublishedAsync(registration.CorrelationId, TestToken)).Should().BeEmpty();
     }
 

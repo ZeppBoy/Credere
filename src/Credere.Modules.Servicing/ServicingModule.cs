@@ -14,6 +14,8 @@ using Credere.Modules.Servicing.Application.Commands.RegisterDisbursementIntent;
 using Credere.Modules.Servicing.Application.Commands.Restructure;
 using Credere.Modules.Servicing.Application.Commands.WriteOff;
 using Credere.Modules.Servicing.Application.Queries.GetLoan;
+using Credere.Modules.Servicing.Application.Queries.GetLoanTimeline;
+using Credere.Modules.Servicing.Application.Queries.ListDisbursementIntents;
 using Credere.Modules.Servicing.Application.Queries.ListLoans;
 using Credere.Modules.Servicing.Application.Queries.QuotePayoff;
 using Credere.Modules.Servicing.Contracts;
@@ -58,6 +60,9 @@ public static class ServicingModuleExtensions
         services.AddTransient<WriteOffHandler>();
         services.AddTransient<RestructureHandler>();
         services.AddTransient<RecoverHandler>();
+        services.AddScoped<ListLoansHandler>();
+        services.AddScoped<ListDisbursementIntentsHandler>();
+        services.AddScoped<GetLoanTimelineHandler>();
         services.AddScoped<QuotePayoffHandler>();
         services.AddSingleton<IServicingModule, ServicingModule>();
         return services;

@@ -11,6 +11,8 @@ using Credere.Modules.Servicing.Application.Commands.RegisterDisbursementIntent;
 using Credere.Modules.Servicing.Application.Commands.Restructure;
 using Credere.Modules.Servicing.Application.Commands.WriteOff;
 using Credere.Modules.Servicing.Application.Queries.GetLoan;
+using Credere.Modules.Servicing.Application.Queries.GetLoanTimeline;
+using Credere.Modules.Servicing.Application.Queries.ListDisbursementIntents;
 using Credere.Modules.Servicing.Application.Queries.ListLoans;
 using Credere.Modules.Servicing.Application.Queries.QuotePayoff;
 using Credere.Modules.Servicing.Contracts;
@@ -105,8 +107,18 @@ public interface IServicingModule
     /// <summary>Lists loans that match the filters.</summary>
     /// <param name="filters">The filters applied to the loan list.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
-    /// <returns>The matching loans.</returns>
-    Task<IReadOnlyList<LoanView>> ListAsync(LoanListFilters filters, CancellationToken cancellationToken);
+    /// <returns>The matching page, newest first then by id, or a validation error for invalid bounds.</returns>
+    Task<Result<IReadOnlyList<LoanView>, DomainError>> ListAsync(LoanListFilters filters, CancellationToken cancellationToken);
+
+    /// <summary>Lists matching disbursement intents by ascending id.</summary>
+    /// <returns>Up to 101 rows, or a validation error for invalid page bounds.</returns>
+    Task<Result<IReadOnlyList<DisbursementIntentView>, DomainError>> ListDisbursementIntentsAsync(
+        DisbursementIntentFilters filters, CancellationToken cancellationToken);
+
+    /// <summary>Reads loan history newest first. A missing loan returns NotFound.</summary>
+    /// <returns>Up to 101 rows, or a validation error for invalid page bounds.</returns>
+    Task<Result<IReadOnlyList<LoanTimelineEntry>, DomainError>> GetLoanTimelineAsync(
+        LoanId id, int limit, int offset, CancellationToken cancellationToken);
 
     /// <summary>Gets the disbursement intent with the specified identifier.</summary>
     /// <param name="id">The disbursement intent identifier.</param>

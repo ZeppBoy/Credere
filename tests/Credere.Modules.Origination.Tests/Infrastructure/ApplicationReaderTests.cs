@@ -81,7 +81,7 @@ public sealed class ApplicationReaderTests(SqlServerFixture fixture)
         var middle = await SaveWithAsync(product, T0.Plus(Duration.FromDays(1)));
         await SaveWithAsync(NewProduct(), T0);
 
-        var views = await ListAsync(new ApplicationListFilters(null, product, null, null));
+        var views = await ListAsync(new ApplicationListFilters(null, product, null, null, Limit: 101, Offset: 0));
 
         views.Select(view => view.Id).Should().Equal(newest, middle, oldest);
     }
@@ -101,7 +101,7 @@ public sealed class ApplicationReaderTests(SqlServerFixture fixture)
         await SaveAsync(approved);
 
         var views = await ListAsync(new ApplicationListFilters(
-            [LoanApplicationState.Declined, LoanApplicationState.Approved], product, null, null));
+            [LoanApplicationState.Declined, LoanApplicationState.Approved], product, null, null, Limit: 101, Offset: 0));
 
         views.Select(view => view.Id).Should().BeEquivalentTo([declinedId, approvedId]);
         views.Select(view => view.Id).Should().NotContain(submitted);
@@ -116,8 +116,8 @@ public sealed class ApplicationReaderTests(SqlServerFixture fixture)
         Decline(declined);
         await SaveAsync(declined);
 
-        (await ListAsync(new ApplicationListFilters(null, product, null, null))).Should().HaveCount(2);
-        (await ListAsync(new ApplicationListFilters([], product, null, null))).Should().BeEmpty();
+        (await ListAsync(new ApplicationListFilters(null, product, null, null, Limit: 101, Offset: 0))).Should().HaveCount(2);
+        (await ListAsync(new ApplicationListFilters([], product, null, null, Limit: 101, Offset: 0))).Should().BeEmpty();
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public sealed class ApplicationReaderTests(SqlServerFixture fixture)
         var atEnd = await SaveWithAsync(product, T0.Plus(Duration.FromHours(2)));
         var before = await SaveWithAsync(product, T0.Minus(Duration.FromTicks(1)));
 
-        var views = await ListAsync(new ApplicationListFilters(null, product, T0, T0.Plus(Duration.FromHours(2))));
+        var views = await ListAsync(new ApplicationListFilters(null, product, T0, T0.Plus(Duration.FromHours(2)), Limit: 101, Offset: 0));
 
         views.Select(view => view.Id).Should().Equal(inside, atStart);
         views.Select(view => view.Id).Should().NotContain([atEnd, before]);
@@ -141,9 +141,39 @@ public sealed class ApplicationReaderTests(SqlServerFixture fixture)
         var product = NewProduct();
         await SaveWithAsync(product, T0);
 
-        var views = await ListAsync(new ApplicationListFilters(null, null, null, null));
+        var views = await ListAsync(new ApplicationListFilters(null, null, null, null, Limit: 101, Offset: 0));
 
         views.Should().Contain(view => view.Product == product);
+    }
+
+    [Fact]
+    public async Task ListAsync_EqualTimestamps_PagesBySqlIdWithOneLookaheadRow()
+    {
+        var product = NewProduct();
+        await using var unit = new UnitOfWork(fixture, _clock);
+        await using var transaction = await unit.Db.Database.BeginTransactionAsync();
+        var ids = Enumerable.Range(0, 101).Select(_ => NewId()).ToArray();
+        foreach (var id in ids)
+        {
+            unit.Repository.Add(NewSubmitted(id, product, T0));
+        }
+
+        await unit.Db.SaveChangesAsync();
+        unit.Db.ChangeTracker.Clear();
+
+        var expected = ids.OrderBy(id => new System.Data.SqlTypes.SqlGuid(id.Value)).ToArray();
+        var filters = new ApplicationListFilters(null, product, null, null, Limit: 101, Offset: 0);
+        var first = await unit.Reader.ListAsync(filters, CancellationToken.None);
+        var capped = await unit.Reader.ListAsync(filters with { Limit = 100 }, CancellationToken.None);
+        var last = await unit.Reader.ListAsync(filters with { Offset = 1 }, CancellationToken.None);
+        var empty = await unit.Reader.ListAsync(filters with { Offset = 101 }, CancellationToken.None);
+
+        first.Select(row => row.Id).Should().Equal(expected);
+        capped.Select(row => row.Id).Should().Equal(expected.Take(100));
+        last.Select(row => row.Id).Should().Equal(expected.Skip(1));
+        empty.Should().BeEmpty();
+        unit.Db.ChangeTracker.Entries().Should().BeEmpty();
+        await transaction.RollbackAsync();
     }
 
     private async Task<IReadOnlyList<ApplicationView>> ListAsync(ApplicationListFilters filters)
