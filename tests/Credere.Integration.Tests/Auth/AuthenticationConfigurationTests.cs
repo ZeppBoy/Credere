@@ -1,46 +1,50 @@
 using Credere.Api.Auth;
+using Credere.Api.Composition;
 using FluentAssertions;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace Credere.Integration.Tests.Auth;
 
-/// <summary>A host with no usable authority must refuse to start; it must not start open or fall back to anything.</summary>
+/// <summary>
+/// A host with no usable authority must refuse to start; it must not start open or fall back to anything.
+/// These tests start a generic host with the real <c>AddCredereAuthentication</c> registration, so the options are
+/// validated by the same start-up check as in the API. They do not use <c>WebApplicationFactory</c>: when the
+/// entry point fails during start, its deferred host is disposed while the factory is still reading from it, so
+/// the test saw either the validation failure or an <see cref="ObjectDisposedException"/> depending on timing.
+/// </summary>
 public sealed class AuthenticationConfigurationTests
 {
     [Fact]
-    public void Start_NoAuthorityAndNoLocalIssuer_Fails()
+    public async Task Start_NoAuthorityAndNoLocalIssuer_Fails()
     {
-        using var factory = Configured(("Authentication:LocalIssuer:Enabled", "false"));
+        var act = () => StartAsync(("Authentication:LocalIssuer:Enabled", "false"));
 
-        var act = () => factory.CreateClient();
-
-        act.Should().Throw<OptionsValidationException>().WithMessage("*Authentication:Authority*");
+        (await act.Should().ThrowAsync<OptionsValidationException>()).WithMessage("*Authentication:Authority*");
     }
 
     [Fact]
-    public void Start_PlainHttpAuthority_Fails()
+    public async Task Start_PlainHttpAuthority_Fails()
     {
-        using var factory = Configured(("Authentication:Authority", "http://idp.test/"), ("Authentication:LocalIssuer:Enabled", "false"));
+        var act = () => StartAsync(("Authentication:Authority", "http://idp.test/"), ("Authentication:LocalIssuer:Enabled", "false"));
 
-        var act = () => factory.CreateClient();
-
-        act.Should().Throw<OptionsValidationException>();
+        await act.Should().ThrowAsync<OptionsValidationException>();
     }
 
     [Fact]
-    public void Start_LocalIssuerWithoutAClientSecret_Fails()
+    public async Task Start_LocalIssuerWithoutAClientSecret_Fails()
     {
-        using var factory = Configured(
+        var act = () => StartAsync(
             ("Authentication:LocalIssuer:Enabled", "true"),
             ("Authentication:LocalIssuer:Issuer", "https://localhost:5001/"),
-            ("Authentication:LocalIssuer:RedirectUris:0", "http://localhost:3000/cb"));
+            ("Authentication:LocalIssuer:RedirectUris:0", "http://localhost:3000/cb"),
+            // The identity store is registered lazily; the value is never connected to.
+            ("ConnectionStrings:SqlServer", "Server=unused;Database=unused"));
 
-        var act = () => factory.CreateClient();
-
-        act.Should().Throw<OptionsValidationException>();
+        await act.Should().ThrowAsync<OptionsValidationException>();
     }
 
     [Theory]
@@ -80,12 +84,18 @@ public sealed class AuthenticationConfigurationTests
     public void DemoIdentities_UnknownUser_HasNoScopes() =>
         DemoIdentities.ScopesOf("nobody").Should().BeNull();
 
-    private static WebApplicationFactory<AuthenticationOptions> Configured(params (string Key, string Value)[] settings) =>
-        new WebApplicationFactory<AuthenticationOptions>().WithWebHostBuilder(builder =>
-        {
-            foreach (var (key, value) in settings)
+    private static async Task StartAsync(params (string Key, string Value)[] settings)
+    {
+        using var host = new HostBuilder()
+            .ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(
+                settings.Select(setting => new KeyValuePair<string, string?>(setting.Key, setting.Value))))
+            .ConfigureServices((context, services) =>
             {
-                builder.UseSetting(key, value);
-            }
-        });
+                services.AddLogging();
+                services.AddCredereAuthentication(context.Configuration);
+            })
+            .Build();
+
+        await host.StartAsync().ConfigureAwait(false);
+    }
 }
