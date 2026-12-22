@@ -357,6 +357,7 @@ public sealed class LoanEndpointTests
     [InlineData("0.00", "EUR")]
     [InlineData("-5.00", "EUR")]
     [InlineData("10.001", "EUR")]
+    [InlineData("10.25000000000000000000000000001", "EUR")] // past decimal's 28 digits: parsing alone would round it to 10.25
     [InlineData("abc", "EUR")]
     [InlineData("10.00", "eur")]
     public async Task Payment_InvalidAmount_Returns400(string amount, string currency)
