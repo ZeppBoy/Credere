@@ -30,7 +30,9 @@ internal static class WireParse
             return null;
         }
 
-        if (Scale(amount.Value) > MoneyPlaces)
+        // Count on the text, not on the parsed value: decimal.TryParse rounds away digits past its 28-digit precision,
+        // so "10.25000000000000000000000000001" would otherwise pass as 10.25.
+        if (FractionalDigits(wire.Amount!) > MoneyPlaces)
         {
             errors.Add(FieldErrors.Join(field, "amount"), "must have at most two decimal places");
             return null;
@@ -124,10 +126,10 @@ internal static class WireParse
         return null;
     }
 
-    // The number of decimal places that matter: 10.500 has one, because trailing zeros carry no value.
-    private static int Scale(decimal value)
+    // The number of decimal places that matter, read from the text: 10.500 has one, because trailing zeros carry no value.
+    private static int FractionalDigits(string text)
     {
-        var stripped = value / 1.0000000000000000000000000000m;
-        return (decimal.GetBits(stripped)[3] >> 16) & 0xFF;
+        var point = text.IndexOf('.', StringComparison.Ordinal);
+        return point < 0 ? 0 : text.AsSpan(point + 1).TrimEnd('0').Length;
     }
 }
