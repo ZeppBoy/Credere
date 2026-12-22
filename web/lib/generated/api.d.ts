@@ -39,14 +39,694 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListApplications"];
+        put?: never;
+        post: operations["SubmitApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetApplication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DecideApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/disbursement-intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListDisbursementIntents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/disbursement-intents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDisbursementIntent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/disbursement-intents/{id}/disbursement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DisburseLoan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/loans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListLoans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/loans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetLoan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/loans/{id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetLoanSchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/loans/{id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetLoanTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/loans/{id}/activation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ActivateLoan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/loans/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecordPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/loans/{id}/payoff-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["QuotePayoff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/loans/{id}/payoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExecutePayoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description The body of `POST /loans/{id}/activation`. */
+        ActivateRequest: {
+            /** @description The business date of the activation, `yyyy-MM-dd`. */
+            effectiveDate: string;
+        };
+        /** @description The applicant as submitted and as shown on an application. */
+        Applicant: {
+            /** @description The applicant's GUID. */
+            applicantId: string;
+            /** @description The applicant's full name. */
+            fullName: string;
+            /** @description The date of birth, `yyyy-MM-dd`. */
+            dateOfBirth: string;
+            /** @description The two-letter country code. */
+            countryCode: string;
+            /** @description The monthly income. */
+            monthlyIncome: components["schemas"]["Money"];
+            /** @description The monthly debt payments. */
+            monthlyDebtPayments: components["schemas"]["Money"];
+        };
+        /** @description One application with its applicant and terms. */
+        Application: {
+            /** @description The application id. */
+            id: string;
+            /** @description The product code. */
+            product: string;
+            /** @description The application state. */
+            state: components["schemas"]["LoanApplicationState"];
+            /** @description The applicant. */
+            applicant: components["schemas"]["Applicant"];
+            /** @description The requested terms. */
+            requestedTerms: components["schemas"]["RequestedTerms"];
+            decidedTerms: null | components["schemas"]["DecidedTerms"];
+            /**
+             * Format: int32
+             * @description The version of the approved terms, which acceptance must name.
+             */
+            termsVersion: number;
+            lastOutcome: null | components["schemas"]["DecisionOutcome"];
+            /** @description The operator's rationale for that outcome, or `null`. */
+            lastRationale: null | string;
+            /** @description When the application was submitted, an ISO 8601 UTC instant. */
+            submittedAt: string;
+        };
+        /** @description The response of `POST /applications`. */
+        ApplicationCreated: {
+            /** @description The new application id. */
+            id: string;
+        };
+        /** @description An application in a list. It is the only application shape that carries a personal field, the applicant's name. */
+        ApplicationSummary: {
+            /** @description The application id. */
+            id: string;
+            /** @description The applicant's name. */
+            applicantName: string;
+            /** @description The product code. */
+            product: string;
+            /** @description The requested principal. */
+            requestedPrincipal: components["schemas"]["Money"];
+            /**
+             * Format: int32
+             * @description The requested term in months.
+             */
+            requestedTermMonths: number;
+            /** @description The application state. */
+            state: components["schemas"]["LoanApplicationState"];
+            lastOutcome: null | components["schemas"]["DecisionOutcome"];
+            /** @description When the application was submitted, an ISO 8601 UTC instant. */
+            submittedAt: string;
+        };
+        /** @description The body of `POST /applications/{id}/decision`. */
+        DecideApplicationRequest: {
+            /** @description One of `Approve`, `Decline` and `HumanReview`. */
+            outcome: string;
+            /** @description The operator's rationale. It must not hold personal data beyond what the application shows. */
+            rationale: string;
+            finalTerms?: null | components["schemas"]["DecidedTerms"];
+        };
+        /** @description The terms an underwriting decision approves. */
+        DecidedTerms: {
+            /** @description The approved principal. */
+            principal: components["schemas"]["Money"];
+            /** @description The nominal annual rate in percent units, such as `"5"` for 5%. */
+            nominalRatePercent: string;
+            /**
+             * Format: int32
+             * @description The approved term in whole months.
+             */
+            termMonths: number;
+        };
+        /** @description The recorded underwriting decision. */
+        Decision: {
+            /** @description The application id. */
+            id: string;
+            /** @description The recorded outcome. */
+            outcome: components["schemas"]["DecisionOutcome"];
+            /** @description The recorded rationale. */
+            rationale: string;
+            finalTerms: null | components["schemas"]["DecidedTerms"];
+            /**
+             * Format: int32
+             * @description The version of the terms after the decision.
+             */
+            termsVersion: number;
+            /** @description The application state after the decision. */
+            state: components["schemas"]["LoanApplicationState"];
+        };
+        /** @enum {unknown} */
+        DecisionOutcome: "Approve" | "Decline" | "HumanReview" | null;
+        /** @description An accepted application waiting for, or already past, the treasury confirmation. */
+        DisbursementIntent: {
+            /** @description The intent id. */
+            id: string;
+            /** @description The application id the intent came from. */
+            sourceReference: string;
+            /**
+             * Format: int32
+             * @description The version of the terms the borrower accepted.
+             */
+            acceptedTermsVersion: number;
+            /** @description The product code. */
+            product: string;
+            /** @description The accepted terms. */
+            terms: components["schemas"]["DecidedTerms"];
+            /** @description Pending or Disbursed. */
+            state: components["schemas"]["DisbursementIntentState"];
+            /** @description The loan the disbursement created, or `null` while pending. */
+            loanId: null | string;
+        };
+        /**
+         * @description The state of a registered disbursement intent.
+         * @enum {unknown}
+         */
+        DisbursementIntentState: "Pending" | "Disbursed";
+        /** @description The body of `POST /disbursement-intents/{id}/disbursement`. */
+        DisburseRequest: {
+            /** @description The business date of the disbursement, `yyyy-MM-dd`. */
+            disbursementDate: string;
+            /** @description The date of the first scheduled payment, `yyyy-MM-dd`. */
+            firstPaymentDate: string;
+        };
+        /** @description The body of `POST /loans/{id}/payoff`. */
+        ExecutePayoffRequest: {
+            /** @description The payoff date, `yyyy-MM-dd`. */
+            payoffDate: string;
+            /** @description The total the operator was quoted. A different current total is a 422. */
+            quotedTotal: components["schemas"]["Money"];
+        };
         /** @description The body of the anonymous `/health` endpoint. */
         HealthResponse: {
             /** @description Always `ok` while the host is serving requests. */
             status: string;
+        };
+        /** @description One loan with its balances, terms and thresholds, as Servicing computed them. */
+        Loan: {
+            /** @description The loan id. */
+            id: string;
+            /** @description The application id the loan came from. */
+            sourceReference: string;
+            /**
+             * Format: int32
+             * @description The version of the accepted terms.
+             */
+            termsVersion: number;
+            /** @description The product code. */
+            product: string;
+            /** @description The loan state. */
+            state: components["schemas"]["LoanState"];
+            /** @description The disbursed principal. */
+            principal: components["schemas"]["Money"];
+            /** @description The principal still owed. */
+            remainingPrincipal: components["schemas"]["Money"];
+            /** @description The fees still owed. */
+            feesOutstanding: components["schemas"]["Money"];
+            /** @description The past-due interest still owed. */
+            pastDueInterest: components["schemas"]["Money"];
+            /** @description The accrued current interest still owed. */
+            currentInterest: components["schemas"]["Money"];
+            /** @description The nominal annual rate in percent units. */
+            nominalRatePercent: string;
+            /** @description The day-count convention name. */
+            dayCountConvention: string;
+            /**
+             * Format: int32
+             * @description The term in months.
+             */
+            termMonths: number;
+            /** @description The payment frequency name. */
+            frequency: string;
+            /** @description The repayment type. */
+            repayment: components["schemas"]["RepaymentType"];
+            /** @description The disbursement date. */
+            disbursementDate: string;
+            /** @description The first payment date. */
+            firstPaymentDate: string;
+            /** @description The date interest is accrued through. */
+            accruedThroughDate: string;
+            /**
+             * Format: int32
+             * @description The days past due that make a loan past due.
+             */
+            pastDueThreshold: number;
+            /**
+             * Format: int32
+             * @description The days past due that make a loan defaulted.
+             */
+            defaultThreshold: number;
+            /**
+             * Format: int32
+             * @description The days past due, or `null` when none are recorded.
+             */
+            daysPastDue: null | number | string;
+        };
+        /**
+         * @description The lifecycle state of a loan application.
+         * @enum {unknown}
+         */
+        LoanApplicationState: "Submitted" | "UnderReview" | "Approved" | "AcceptedByBorrower" | "Declined" | "Withdrawn";
+        /** @description The response of a disbursement. */
+        LoanCreated: {
+            /** @description The new loan id. */
+            loanId: string;
+        };
+        /**
+         * @description The lifecycle state of a serviced loan.
+         * @enum {unknown}
+         */
+        LoanState: "Disbursed" | "Active" | "InGrace" | "PastDue" | "Defaulted" | "WrittenOff" | "Restructured" | "Recovered" | "PaidOff";
+        /** @description A loan in a list. */
+        LoanSummary: {
+            /** @description The loan id. */
+            id: string;
+            /** @description The application id the loan came from. */
+            sourceReference: string;
+            /** @description The product code. */
+            product: string;
+            /** @description The loan state. */
+            state: components["schemas"]["LoanState"];
+            /** @description The disbursed principal. */
+            principal: components["schemas"]["Money"];
+            /** @description The principal still owed. */
+            remainingPrincipal: components["schemas"]["Money"];
+            /** @description The disbursement date. */
+            disbursementDate: string;
+            /**
+             * Format: int32
+             * @description The days past due, or `null` when none are recorded.
+             */
+            daysPastDue: null | number | string;
+        };
+        /** @description An amount on the wire: a decimal string with a `.` separator, so JavaScript never rounds it. */
+        Money: {
+            /** @description The amount, such as `"10000.00"`. */
+            amount: string;
+            /** @description The three-letter ISO 4217 code. */
+            currency: string;
+        };
+        /** @description One page of a bounded list (docs/api.md, Conventions). */
+        PageOfApplicationSummary: {
+            /** @description The items of this page, in the endpoint's fixed order. */
+            items: components["schemas"]["ApplicationSummary"][];
+            /**
+             * Format: int32
+             * @description The offset of the next page, or `null` on the last page.
+             */
+            nextOffset: null | number | string;
+        };
+        /** @description One page of a bounded list (docs/api.md, Conventions). */
+        PageOfDisbursementIntent: {
+            /** @description The items of this page, in the endpoint's fixed order. */
+            items: components["schemas"]["DisbursementIntent"][];
+            /**
+             * Format: int32
+             * @description The offset of the next page, or `null` on the last page.
+             */
+            nextOffset: null | number | string;
+        };
+        /** @description One page of a bounded list (docs/api.md, Conventions). */
+        PageOfLoanSummary: {
+            /** @description The items of this page, in the endpoint's fixed order. */
+            items: components["schemas"]["LoanSummary"][];
+            /**
+             * Format: int32
+             * @description The offset of the next page, or `null` on the last page.
+             */
+            nextOffset: null | number | string;
+        };
+        /** @description One page of a bounded list (docs/api.md, Conventions). */
+        PageOfTimelineEntry: {
+            /** @description The items of this page, in the endpoint's fixed order. */
+            items: components["schemas"]["TimelineEntry"][];
+            /**
+             * Format: int32
+             * @description The offset of the next page, or `null` on the last page.
+             */
+            nextOffset: null | number | string;
+        };
+        /** @description The result of recording a payment. */
+        Payment: {
+            /** @description The payment id. */
+            paymentId: string;
+            /** @description The allocation. */
+            allocation: components["schemas"]["PaymentAllocation"];
+            /** @description The loan state after the payment. */
+            state: components["schemas"]["LoanState"];
+        };
+        /** @description How a payment was split across the balances, as Servicing allocated it. */
+        PaymentAllocation: {
+            /** @description The part paid to fees. */
+            feesAllocated: components["schemas"]["Money"];
+            /** @description The part paid to past-due interest. */
+            pastDueInterestAllocated: components["schemas"]["Money"];
+            /** @description The part paid to current interest. */
+            currentInterestAllocated: components["schemas"]["Money"];
+            /** @description The part paid to principal. */
+            principalAllocated: components["schemas"]["Money"];
+            /** @description The overpayment, positive only when the loan is fully paid. */
+            excess: components["schemas"]["Money"];
+            /** @description The fees owed afterwards. */
+            newFeesOutstanding: components["schemas"]["Money"];
+            /** @description The past-due interest owed afterwards. */
+            newPastDueInterest: components["schemas"]["Money"];
+            /** @description The current interest owed afterwards. */
+            newCurrentInterest: components["schemas"]["Money"];
+            /** @description The principal owed afterwards. */
+            newRemainingPrincipal: components["schemas"]["Money"];
+        };
+        /** @description What it costs to pay the loan off on a date. */
+        PayoffQuote: {
+            /** @description The loan id. */
+            loanId: string;
+            /** @description The payoff date. */
+            payoffDate: string;
+            /** @description The principal. */
+            principal: components["schemas"]["Money"];
+            /** @description The past-due interest. */
+            pastDueInterest: components["schemas"]["Money"];
+            /** @description The current interest. */
+            currentInterest: components["schemas"]["Money"];
+            /** @description The fees. */
+            fees: components["schemas"]["Money"];
+            /** @description The total, which the payoff request must quote back. */
+            total: components["schemas"]["Money"];
+        };
+        /** @description The result of a payoff. */
+        PayoffResult: {
+            /** @description The payment id. */
+            paymentId: string;
+            /** @description The allocation. */
+            allocation: components["schemas"]["PaymentAllocation"];
+        };
+        /**
+         * @description The `application/problem+json` body of every failure (RFC 9457; docs/api.md, Errors). Only `errors`,
+         *     `expected`, `actual`, `quotedTotal` and `currentTotal` are ever absent, and each appears only
+         *     with the code that defines it.
+         */
+        Problem: {
+            /** @description The error type, `urn:credere:error:&lt;code&gt;`. */
+            type: string;
+            /** @description A short summary of the error type. */
+            title: string;
+            /**
+             * Format: int32
+             * @description The HTTP status.
+             */
+            status: number;
+            /** @description The `DomainError.Code`, or `bad-request`, `forbidden` or `internal-error`. */
+            code: string;
+            /** @description The request's correlation id, also in the `X-Correlation-Id` header. */
+            correlationId: string;
+            /** @description A message without personal data. Absent on a 500. */
+            detail?: null | string;
+            /** @description On a 400 with code `validation`: the messages by camelCase request field. */
+            errors?: null | {
+                [key: string]: string[];
+            };
+            /**
+             * Format: int32
+             * @description With `stale-terms-version`: the current terms version.
+             */
+            expected?: null | number | string;
+            /**
+             * Format: int32
+             * @description With `stale-terms-version`: the version the caller sent.
+             */
+            actual?: null | number | string;
+            quotedTotal?: null | components["schemas"]["Money"];
+            currentTotal?: null | components["schemas"]["Money"];
+        };
+        /** @description The body of `POST /loans/{id}/payments`. */
+        RecordPaymentRequest: {
+            /** @description The amount paid. */
+            amount: components["schemas"]["Money"];
+            /** @description The business date of the payment, `yyyy-MM-dd`. */
+            effectiveDate: string;
+        };
+        /**
+         * @description The repayment schedule types supported by Servicing in M2.
+         * @enum {unknown}
+         */
+        RepaymentType: "Annuity" | "Differentiated" | "InterestOnlyBullet";
+        /** @description The terms the applicant asked for. */
+        RequestedTerms: {
+            /** @description The requested principal. */
+            principal: components["schemas"]["Money"];
+            /**
+             * Format: int32
+             * @description The requested term in whole months.
+             */
+            termMonths: number;
+        };
+        /** @description The loan's original amortization schedule. */
+        Schedule: {
+            /** @description The dated rows. */
+            rows: components["schemas"]["ScheduleRow"][];
+        };
+        /** @description One dated row of a schedule. */
+        ScheduleRow: {
+            /**
+             * Format: int32
+             * @description The row number, from 1.
+             */
+            index: number | string;
+            /** @description The payment date. */
+            paymentDate: string;
+            /** @description The balance before the payment. */
+            openingBalance: components["schemas"]["Money"];
+            /** @description The interest added to the balance. */
+            capitalisedInterest: components["schemas"]["Money"];
+            /** @description The interest due. */
+            interestDue: components["schemas"]["Money"];
+            /** @description The principal due. */
+            principalDue: components["schemas"]["Money"];
+            /** @description The total payment. */
+            totalPayment: components["schemas"]["Money"];
+            /** @description The balance after the payment. */
+            closingBalance: components["schemas"]["Money"];
+        };
+        /** @description The body of `POST /applications`. */
+        SubmitApplicationRequest: {
+            /** @description The applicant. */
+            applicant: components["schemas"]["Applicant"];
+            /** @description The product code: 1 to 32 characters of A-Z, 0-9, `-` and `_`. */
+            product: string;
+            /** @description The requested terms. */
+            requestedTerms: components["schemas"]["RequestedTerms"];
+        };
+        /** @description One entry of a loan's history, without its payload. */
+        TimelineEntry: {
+            /**
+             * Format: int64
+             * @description The loan's history stream version.
+             */
+            version: number;
+            /** @description The history event name, such as `LoanActivated`. */
+            eventType: string;
+            /** @description The business date. */
+            occurredAt: string;
+            /** @description The instant it was recorded, in ISO 8601 UTC. */
+            recordedAt: string;
         };
     };
     responses: never;
@@ -56,4 +736,1100 @@ export interface components {
     pathItems: never;
 }
 export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export interface operations {
+    ListApplications: {
+        parameters: {
+            query?: {
+                /** @description The page size, 1 to 100. Defaults to 50. */
+                limit?: number;
+                /** @description How many items to skip. Defaults to 0. */
+                offset?: number;
+                /** @description Filter by application state. Repeat the parameter to match several. */
+                state?: string[];
+                /** @description Filter by product code. */
+                product?: string;
+                /** @description Only applications submitted after this ISO 8601 UTC instant. */
+                submittedAfter?: string;
+                /** @description Only applications submitted before this ISO 8601 UTC instant. */
+                submittedBefore?: string;
+            };
+            header?: {
+                /** @description An optional GUID that becomes the command's CorrelationId. The response always echoes one. */
+                "X-Correlation-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfApplicationSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    SubmitApplication: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description An optional GUID that becomes the command's CorrelationId. The response always echoes one. */
+                "X-Correlation-Id"?: string;
+                /** @description A GUID that becomes the command's CommandId. A retry with the same key returns the original outcome. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitApplicationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationCreated"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    GetApplication: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description An optional GUID that becomes the command's CorrelationId. The response always echoes one. */
+                "X-Correlation-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Application"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    DecideApplication: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description An optional GUID that becomes the command's CorrelationId. The response always echoes one. */
+                "X-Correlation-Id"?: string;
+                /** @description A GUID that becomes the command's CommandId. A retry with the same key returns the original outcome. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideApplicationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    ListDisbursementIntents: {
+        parameters: {
+            query?: {
+                /** @description The page size, 1 to 100. Defaults to 50. */
+                limit?: number;
+                /** @description How many items to skip. Defaults to 0. */
+                offset?: number;
+                /** @description Filter by intent state: Pending or Disbursed. */
+                state?: string;
+                /** @description The application id the intent came from. This is how an application finds its intent. */
+                sourceReference?: string;
+            };
+            header?: {
+                /** @description An optional GUID that becomes the command's CorrelationId. The response always echoes one. */
+                "X-Correlation-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfDisbursementIntent"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    GetDisbursementIntent: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description An optional GUID that becomes the command's CorrelationId. The response always echoes one. */
+                "X-Correlation-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisbursementIntent"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    DisburseLoan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description An optional GUID that becomes the command's CorrelationId. The response always echoes one. */
+                "X-Correlation-Id"?: string;
+                /** @description A GUID that becomes the command's CommandId. A retry with the same key returns the original outcome. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisburseRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanCreated"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    ListLoans: {
+        parameters: {
+            query?: {
+                /** @description The page size, 1 to 100. Defaults to 50. */
+                limit?: number;
+                /** @description How many items to skip. Defaults to 0. */
+                offset?: number;
+                /** @description Filter by loan state. Repeat the parameter to match several. */
+                state?: string[];
+                /** @description Filter by product code. */
+                product?: string;
+                /** @description Only loans disbursed on or after this date, yyyy-MM-dd. */
+                disbursedFrom?: string;
+                /** @description Only loans disbursed on or before this date, yyyy-MM-dd. */
+                disbursedTo?: string;
+            };
+            header?: {
+                /** @description An optional GUID that becomes the command's CorrelationId. The response always echoes one. */
+                "X-Correlation-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfLoanSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    GetLoan: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description An optional GUID that becomes the command's CorrelationId. The response always echoes one. */
+                "X-Correlation-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Loan"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    GetLoanSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description An optional GUID that becomes the command's CorrelationId. The response always echoes one. */
+                "X-Correlation-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    GetLoanTimeline: {
+        parameters: {
+            query?: {
+                /** @description The page size, 1 to 100. Defaults to 50. */
+                limit?: number;
+                /** @description How many items to skip. Defaults to 0. */
+                offset?: number;
+            };
+            header?: {
+                /** @description An optional GUID that becomes the command's CorrelationId. The response always echoes one. */
+                "X-Correlation-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfTimelineEntry"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    ActivateLoan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description An optional GUID that becomes the command's CorrelationId. The response always echoes one. */
+                "X-Correlation-Id"?: string;
+                /** @description A GUID that becomes the command's CommandId. A retry with the same key returns the original outcome. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivateRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    RecordPayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description An optional GUID that becomes the command's CorrelationId. The response always echoes one. */
+                "X-Correlation-Id"?: string;
+                /** @description A GUID that becomes the command's CommandId. A retry with the same key returns the original outcome. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordPaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    QuotePayoff: {
+        parameters: {
+            query: {
+                /** @description The date to quote the payoff for, yyyy-MM-dd. */
+                payoffDate: string;
+            };
+            header?: {
+                /** @description An optional GUID that becomes the command's CorrelationId. The response always echoes one. */
+                "X-Correlation-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoffQuote"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    ExecutePayoff: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description An optional GUID that becomes the command's CorrelationId. The response always echoes one. */
+                "X-Correlation-Id"?: string;
+                /** @description A GUID that becomes the command's CommandId. A retry with the same key returns the original outcome. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExecutePayoffRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoffResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+}

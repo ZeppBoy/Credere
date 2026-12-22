@@ -24,10 +24,1785 @@
           }
         }
       }
+    },
+    "/api/v1/applications": {
+      "get": {
+        "tags": [
+          "ApplicationEndpoints"
+        ],
+        "operationId": "ListApplications",
+        "parameters": [
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "An optional GUID that becomes the command's CorrelationId. The response always echoes one.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "The page size, 1 to 100. Defaults to 50.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "How many items to skip. Defaults to 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "Filter by application state. Repeat the parameter to match several.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "product",
+            "in": "query",
+            "description": "Filter by product code.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "submittedAfter",
+            "in": "query",
+            "description": "Only applications submitted after this ISO 8601 UTC instant.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "submittedBefore",
+            "in": "query",
+            "description": "Only applications submitted before this ISO 8601 UTC instant.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfApplicationSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ApplicationEndpoints"
+        ],
+        "operationId": "SubmitApplication",
+        "parameters": [
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "An optional GUID that becomes the command's CorrelationId. The response always echoes one.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A GUID that becomes the command's CommandId. A retry with the same key returns the original outcome.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitApplicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/applications/{id}": {
+      "get": {
+        "tags": [
+          "ApplicationEndpoints"
+        ],
+        "operationId": "GetApplication",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "An optional GUID that becomes the command's CorrelationId. The response always echoes one.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Application"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/applications/{id}/decision": {
+      "post": {
+        "tags": [
+          "ApplicationEndpoints"
+        ],
+        "operationId": "DecideApplication",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "An optional GUID that becomes the command's CorrelationId. The response always echoes one.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A GUID that becomes the command's CommandId. A retry with the same key returns the original outcome.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideApplicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Decision"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/disbursement-intents": {
+      "get": {
+        "tags": [
+          "DisbursementIntentEndpoints"
+        ],
+        "operationId": "ListDisbursementIntents",
+        "parameters": [
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "An optional GUID that becomes the command's CorrelationId. The response always echoes one.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "The page size, 1 to 100. Defaults to 50.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "How many items to skip. Defaults to 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "Filter by intent state: Pending or Disbursed.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sourceReference",
+            "in": "query",
+            "description": "The application id the intent came from. This is how an application finds its intent.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfDisbursementIntent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/disbursement-intents/{id}": {
+      "get": {
+        "tags": [
+          "DisbursementIntentEndpoints"
+        ],
+        "operationId": "GetDisbursementIntent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "An optional GUID that becomes the command's CorrelationId. The response always echoes one.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisbursementIntent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/disbursement-intents/{id}/disbursement": {
+      "post": {
+        "tags": [
+          "DisbursementIntentEndpoints"
+        ],
+        "operationId": "DisburseLoan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "An optional GUID that becomes the command's CorrelationId. The response always echoes one.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A GUID that becomes the command's CommandId. A retry with the same key returns the original outcome.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisburseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/loans": {
+      "get": {
+        "tags": [
+          "LoanEndpoints"
+        ],
+        "operationId": "ListLoans",
+        "parameters": [
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "An optional GUID that becomes the command's CorrelationId. The response always echoes one.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "The page size, 1 to 100. Defaults to 50.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "How many items to skip. Defaults to 0.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "Filter by loan state. Repeat the parameter to match several.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "product",
+            "in": "query",
+            "description": "Filter by product code.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "disbursedFrom",
+            "in": "query",
+            "description": "Only loans disbursed on or after this date, yyyy-MM-dd.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "disbursedTo",
+            "in": "query",
+            "description": "Only loans disbursed on or before this date, yyyy-MM-dd.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfLoanSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/loans/{id}": {
+      "get": {
+        "tags": [
+          "LoanEndpoints"
+        ],
+        "operationId": "GetLoan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "An optional GUID that becomes the command's CorrelationId. The response always echoes one.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Loan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/loans/{id}/schedule": {
+      "get": {
+        "tags": [
+          "LoanEndpoints"
+        ],
+        "operationId": "GetLoanSchedule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "An optional GUID that becomes the command's CorrelationId. The response always echoes one.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/loans/{id}/timeline": {
+      "get": {
+        "tags": [
+          "LoanEndpoints"
+        ],
+        "operationId": "GetLoanTimeline",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "An optional GUID that becomes the command's CorrelationId. The response always echoes one.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "The page size, 1 to 100. Defaults to 50.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "How many items to skip. Defaults to 0.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfTimelineEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/loans/{id}/activation": {
+      "post": {
+        "tags": [
+          "LoanEndpoints"
+        ],
+        "operationId": "ActivateLoan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "An optional GUID that becomes the command's CorrelationId. The response always echoes one.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A GUID that becomes the command's CommandId. A retry with the same key returns the original outcome.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/loans/{id}/payments": {
+      "post": {
+        "tags": [
+          "LoanEndpoints"
+        ],
+        "operationId": "RecordPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "An optional GUID that becomes the command's CorrelationId. The response always echoes one.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A GUID that becomes the command's CommandId. A retry with the same key returns the original outcome.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordPaymentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/loans/{id}/payoff-quote": {
+      "get": {
+        "tags": [
+          "LoanEndpoints"
+        ],
+        "operationId": "QuotePayoff",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "An optional GUID that becomes the command's CorrelationId. The response always echoes one.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "payoffDate",
+            "in": "query",
+            "description": "The date to quote the payoff for, yyyy-MM-dd.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoffQuote"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/loans/{id}/payoff": {
+      "post": {
+        "tags": [
+          "LoanEndpoints"
+        ],
+        "operationId": "ExecutePayoff",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "An optional GUID that becomes the command's CorrelationId. The response always echoes one.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A GUID that becomes the command's CommandId. A retry with the same key returns the original outcome.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExecutePayoffRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoffResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ActivateRequest": {
+        "required": [
+          "effectiveDate"
+        ],
+        "type": "object",
+        "properties": {
+          "effectiveDate": {
+            "type": "string",
+            "description": "The business date of the activation, `yyyy-MM-dd`."
+          }
+        },
+        "description": "The body of `POST /loans/{id}/activation`."
+      },
+      "Applicant": {
+        "required": [
+          "applicantId",
+          "fullName",
+          "dateOfBirth",
+          "countryCode",
+          "monthlyIncome",
+          "monthlyDebtPayments"
+        ],
+        "type": "object",
+        "properties": {
+          "applicantId": {
+            "type": "string",
+            "description": "The applicant's GUID."
+          },
+          "fullName": {
+            "type": "string",
+            "description": "The applicant's full name."
+          },
+          "dateOfBirth": {
+            "type": "string",
+            "description": "The date of birth, `yyyy-MM-dd`."
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "The two-letter country code."
+          },
+          "monthlyIncome": {
+            "description": "The monthly income.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "monthlyDebtPayments": {
+            "description": "The monthly debt payments.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "description": "The applicant as submitted and as shown on an application."
+      },
+      "Application": {
+        "required": [
+          "id",
+          "product",
+          "state",
+          "applicant",
+          "requestedTerms",
+          "decidedTerms",
+          "termsVersion",
+          "lastOutcome",
+          "lastRationale",
+          "submittedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The application id."
+          },
+          "product": {
+            "type": "string",
+            "description": "The product code."
+          },
+          "state": {
+            "description": "The application state.",
+            "$ref": "#/components/schemas/LoanApplicationState"
+          },
+          "applicant": {
+            "description": "The applicant.",
+            "$ref": "#/components/schemas/Applicant"
+          },
+          "requestedTerms": {
+            "description": "The requested terms.",
+            "$ref": "#/components/schemas/RequestedTerms"
+          },
+          "decidedTerms": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The approved terms, or `null` when none are approved.",
+                "$ref": "#/components/schemas/DecidedTerms"
+              }
+            ]
+          },
+          "termsVersion": {
+            "type": "integer",
+            "description": "The version of the approved terms, which acceptance must name.",
+            "format": "int32"
+          },
+          "lastOutcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The latest underwriting outcome, or `null` before any.",
+                "$ref": "#/components/schemas/DecisionOutcome"
+              }
+            ]
+          },
+          "lastRationale": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The operator's rationale for that outcome, or `null`."
+          },
+          "submittedAt": {
+            "type": "string",
+            "description": "When the application was submitted, an ISO 8601 UTC instant."
+          }
+        },
+        "description": "One application with its applicant and terms."
+      },
+      "ApplicationCreated": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The new application id."
+          }
+        },
+        "description": "The response of `POST /applications`."
+      },
+      "ApplicationSummary": {
+        "required": [
+          "id",
+          "applicantName",
+          "product",
+          "requestedPrincipal",
+          "requestedTermMonths",
+          "state",
+          "lastOutcome",
+          "submittedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The application id."
+          },
+          "applicantName": {
+            "type": "string",
+            "description": "The applicant's name."
+          },
+          "product": {
+            "type": "string",
+            "description": "The product code."
+          },
+          "requestedPrincipal": {
+            "description": "The requested principal.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "requestedTermMonths": {
+            "type": "integer",
+            "description": "The requested term in months.",
+            "format": "int32"
+          },
+          "state": {
+            "description": "The application state.",
+            "$ref": "#/components/schemas/LoanApplicationState"
+          },
+          "lastOutcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The latest underwriting outcome, or `null` before any.",
+                "$ref": "#/components/schemas/DecisionOutcome"
+              }
+            ]
+          },
+          "submittedAt": {
+            "type": "string",
+            "description": "When the application was submitted, an ISO 8601 UTC instant."
+          }
+        },
+        "description": "An application in a list. It is the only application shape that carries a personal field, the applicant's name."
+      },
+      "DecideApplicationRequest": {
+        "required": [
+          "outcome",
+          "rationale"
+        ],
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "description": "One of `Approve`, `Decline` and `HumanReview`."
+          },
+          "rationale": {
+            "type": "string",
+            "description": "The operator's rationale. It must not hold personal data beyond what the application shows."
+          },
+          "finalTerms": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The approved terms: required for `Approve` and absent otherwise.",
+                "$ref": "#/components/schemas/DecidedTerms"
+              }
+            ]
+          }
+        },
+        "description": "The body of `POST /applications/{id}/decision`."
+      },
+      "DecidedTerms": {
+        "required": [
+          "principal",
+          "nominalRatePercent",
+          "termMonths"
+        ],
+        "type": "object",
+        "properties": {
+          "principal": {
+            "description": "The approved principal.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "nominalRatePercent": {
+            "type": "string",
+            "description": "The nominal annual rate in percent units, such as `\"5\"` for 5%."
+          },
+          "termMonths": {
+            "type": "integer",
+            "description": "The approved term in whole months.",
+            "format": "int32"
+          }
+        },
+        "description": "The terms an underwriting decision approves."
+      },
+      "Decision": {
+        "required": [
+          "id",
+          "outcome",
+          "rationale",
+          "finalTerms",
+          "termsVersion",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The application id."
+          },
+          "outcome": {
+            "description": "The recorded outcome.",
+            "$ref": "#/components/schemas/DecisionOutcome"
+          },
+          "rationale": {
+            "type": "string",
+            "description": "The recorded rationale."
+          },
+          "finalTerms": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The approved terms, or `null`.",
+                "$ref": "#/components/schemas/DecidedTerms"
+              }
+            ]
+          },
+          "termsVersion": {
+            "type": "integer",
+            "description": "The version of the terms after the decision.",
+            "format": "int32"
+          },
+          "state": {
+            "description": "The application state after the decision.",
+            "$ref": "#/components/schemas/LoanApplicationState"
+          }
+        },
+        "description": "The recorded underwriting decision."
+      },
+      "DecisionOutcome": {
+        "enum": [
+          "Approve",
+          "Decline",
+          "HumanReview",
+          null
+        ]
+      },
+      "DisbursementIntent": {
+        "required": [
+          "id",
+          "sourceReference",
+          "acceptedTermsVersion",
+          "product",
+          "terms",
+          "state",
+          "loanId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The intent id."
+          },
+          "sourceReference": {
+            "type": "string",
+            "description": "The application id the intent came from."
+          },
+          "acceptedTermsVersion": {
+            "type": "integer",
+            "description": "The version of the terms the borrower accepted.",
+            "format": "int32"
+          },
+          "product": {
+            "type": "string",
+            "description": "The product code."
+          },
+          "terms": {
+            "description": "The accepted terms.",
+            "$ref": "#/components/schemas/DecidedTerms"
+          },
+          "state": {
+            "description": "Pending or Disbursed.",
+            "$ref": "#/components/schemas/DisbursementIntentState"
+          },
+          "loanId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The loan the disbursement created, or `null` while pending."
+          }
+        },
+        "description": "An accepted application waiting for, or already past, the treasury confirmation."
+      },
+      "DisbursementIntentState": {
+        "enum": [
+          "Pending",
+          "Disbursed"
+        ],
+        "description": "The state of a registered disbursement intent."
+      },
+      "DisburseRequest": {
+        "required": [
+          "disbursementDate",
+          "firstPaymentDate"
+        ],
+        "type": "object",
+        "properties": {
+          "disbursementDate": {
+            "type": "string",
+            "description": "The business date of the disbursement, `yyyy-MM-dd`."
+          },
+          "firstPaymentDate": {
+            "type": "string",
+            "description": "The date of the first scheduled payment, `yyyy-MM-dd`."
+          }
+        },
+        "description": "The body of `POST /disbursement-intents/{id}/disbursement`."
+      },
+      "ExecutePayoffRequest": {
+        "required": [
+          "payoffDate",
+          "quotedTotal"
+        ],
+        "type": "object",
+        "properties": {
+          "payoffDate": {
+            "type": "string",
+            "description": "The payoff date, `yyyy-MM-dd`."
+          },
+          "quotedTotal": {
+            "description": "The total the operator was quoted. A different current total is a 422.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "description": "The body of `POST /loans/{id}/payoff`."
+      },
       "HealthResponse": {
         "required": [
           "status"
@@ -40,6 +1815,746 @@
           }
         },
         "description": "The body of the anonymous `/health` endpoint."
+      },
+      "Loan": {
+        "required": [
+          "id",
+          "sourceReference",
+          "termsVersion",
+          "product",
+          "state",
+          "principal",
+          "remainingPrincipal",
+          "feesOutstanding",
+          "pastDueInterest",
+          "currentInterest",
+          "nominalRatePercent",
+          "dayCountConvention",
+          "termMonths",
+          "frequency",
+          "repayment",
+          "disbursementDate",
+          "firstPaymentDate",
+          "accruedThroughDate",
+          "pastDueThreshold",
+          "defaultThreshold",
+          "daysPastDue"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The loan id."
+          },
+          "sourceReference": {
+            "type": "string",
+            "description": "The application id the loan came from."
+          },
+          "termsVersion": {
+            "type": "integer",
+            "description": "The version of the accepted terms.",
+            "format": "int32"
+          },
+          "product": {
+            "type": "string",
+            "description": "The product code."
+          },
+          "state": {
+            "description": "The loan state.",
+            "$ref": "#/components/schemas/LoanState"
+          },
+          "principal": {
+            "description": "The disbursed principal.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "remainingPrincipal": {
+            "description": "The principal still owed.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "feesOutstanding": {
+            "description": "The fees still owed.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "pastDueInterest": {
+            "description": "The past-due interest still owed.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "currentInterest": {
+            "description": "The accrued current interest still owed.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "nominalRatePercent": {
+            "type": "string",
+            "description": "The nominal annual rate in percent units."
+          },
+          "dayCountConvention": {
+            "type": "string",
+            "description": "The day-count convention name."
+          },
+          "termMonths": {
+            "type": "integer",
+            "description": "The term in months.",
+            "format": "int32"
+          },
+          "frequency": {
+            "type": "string",
+            "description": "The payment frequency name."
+          },
+          "repayment": {
+            "description": "The repayment type.",
+            "$ref": "#/components/schemas/RepaymentType"
+          },
+          "disbursementDate": {
+            "type": "string",
+            "description": "The disbursement date."
+          },
+          "firstPaymentDate": {
+            "type": "string",
+            "description": "The first payment date."
+          },
+          "accruedThroughDate": {
+            "type": "string",
+            "description": "The date interest is accrued through."
+          },
+          "pastDueThreshold": {
+            "type": "integer",
+            "description": "The days past due that make a loan past due.",
+            "format": "int32"
+          },
+          "defaultThreshold": {
+            "type": "integer",
+            "description": "The days past due that make a loan defaulted.",
+            "format": "int32"
+          },
+          "daysPastDue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The days past due, or `null` when none are recorded.",
+            "format": "int32"
+          }
+        },
+        "description": "One loan with its balances, terms and thresholds, as Servicing computed them."
+      },
+      "LoanApplicationState": {
+        "enum": [
+          "Submitted",
+          "UnderReview",
+          "Approved",
+          "AcceptedByBorrower",
+          "Declined",
+          "Withdrawn"
+        ],
+        "description": "The lifecycle state of a loan application."
+      },
+      "LoanCreated": {
+        "required": [
+          "loanId"
+        ],
+        "type": "object",
+        "properties": {
+          "loanId": {
+            "type": "string",
+            "description": "The new loan id."
+          }
+        },
+        "description": "The response of a disbursement."
+      },
+      "LoanState": {
+        "enum": [
+          "Disbursed",
+          "Active",
+          "InGrace",
+          "PastDue",
+          "Defaulted",
+          "WrittenOff",
+          "Restructured",
+          "Recovered",
+          "PaidOff"
+        ],
+        "description": "The lifecycle state of a serviced loan."
+      },
+      "LoanSummary": {
+        "required": [
+          "id",
+          "sourceReference",
+          "product",
+          "state",
+          "principal",
+          "remainingPrincipal",
+          "disbursementDate",
+          "daysPastDue"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The loan id."
+          },
+          "sourceReference": {
+            "type": "string",
+            "description": "The application id the loan came from."
+          },
+          "product": {
+            "type": "string",
+            "description": "The product code."
+          },
+          "state": {
+            "description": "The loan state.",
+            "$ref": "#/components/schemas/LoanState"
+          },
+          "principal": {
+            "description": "The disbursed principal.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "remainingPrincipal": {
+            "description": "The principal still owed.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "disbursementDate": {
+            "type": "string",
+            "description": "The disbursement date."
+          },
+          "daysPastDue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The days past due, or `null` when none are recorded.",
+            "format": "int32"
+          }
+        },
+        "description": "A loan in a list."
+      },
+      "Money": {
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "The amount, such as `\"10000.00\"`."
+          },
+          "currency": {
+            "type": "string",
+            "description": "The three-letter ISO 4217 code."
+          }
+        },
+        "description": "An amount on the wire: a decimal string with a `.` separator, so JavaScript never rounds it."
+      },
+      "PageOfApplicationSummary": {
+        "required": [
+          "items",
+          "nextOffset"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApplicationSummary"
+            },
+            "description": "The items of this page, in the endpoint's fixed order."
+          },
+          "nextOffset": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The offset of the next page, or `null` on the last page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a bounded list (docs/api.md, Conventions)."
+      },
+      "PageOfDisbursementIntent": {
+        "required": [
+          "items",
+          "nextOffset"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisbursementIntent"
+            },
+            "description": "The items of this page, in the endpoint's fixed order."
+          },
+          "nextOffset": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The offset of the next page, or `null` on the last page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a bounded list (docs/api.md, Conventions)."
+      },
+      "PageOfLoanSummary": {
+        "required": [
+          "items",
+          "nextOffset"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanSummary"
+            },
+            "description": "The items of this page, in the endpoint's fixed order."
+          },
+          "nextOffset": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The offset of the next page, or `null` on the last page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a bounded list (docs/api.md, Conventions)."
+      },
+      "PageOfTimelineEntry": {
+        "required": [
+          "items",
+          "nextOffset"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineEntry"
+            },
+            "description": "The items of this page, in the endpoint's fixed order."
+          },
+          "nextOffset": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The offset of the next page, or `null` on the last page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a bounded list (docs/api.md, Conventions)."
+      },
+      "Payment": {
+        "required": [
+          "paymentId",
+          "allocation",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "description": "The payment id."
+          },
+          "allocation": {
+            "description": "The allocation.",
+            "$ref": "#/components/schemas/PaymentAllocation"
+          },
+          "state": {
+            "description": "The loan state after the payment.",
+            "$ref": "#/components/schemas/LoanState"
+          }
+        },
+        "description": "The result of recording a payment."
+      },
+      "PaymentAllocation": {
+        "required": [
+          "feesAllocated",
+          "pastDueInterestAllocated",
+          "currentInterestAllocated",
+          "principalAllocated",
+          "excess",
+          "newFeesOutstanding",
+          "newPastDueInterest",
+          "newCurrentInterest",
+          "newRemainingPrincipal"
+        ],
+        "type": "object",
+        "properties": {
+          "feesAllocated": {
+            "description": "The part paid to fees.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "pastDueInterestAllocated": {
+            "description": "The part paid to past-due interest.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "currentInterestAllocated": {
+            "description": "The part paid to current interest.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "principalAllocated": {
+            "description": "The part paid to principal.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "excess": {
+            "description": "The overpayment, positive only when the loan is fully paid.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "newFeesOutstanding": {
+            "description": "The fees owed afterwards.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "newPastDueInterest": {
+            "description": "The past-due interest owed afterwards.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "newCurrentInterest": {
+            "description": "The current interest owed afterwards.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "newRemainingPrincipal": {
+            "description": "The principal owed afterwards.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "description": "How a payment was split across the balances, as Servicing allocated it."
+      },
+      "PayoffQuote": {
+        "required": [
+          "loanId",
+          "payoffDate",
+          "principal",
+          "pastDueInterest",
+          "currentInterest",
+          "fees",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "loanId": {
+            "type": "string",
+            "description": "The loan id."
+          },
+          "payoffDate": {
+            "type": "string",
+            "description": "The payoff date."
+          },
+          "principal": {
+            "description": "The principal.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "pastDueInterest": {
+            "description": "The past-due interest.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "currentInterest": {
+            "description": "The current interest.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "fees": {
+            "description": "The fees.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "total": {
+            "description": "The total, which the payoff request must quote back.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "description": "What it costs to pay the loan off on a date."
+      },
+      "PayoffResult": {
+        "required": [
+          "paymentId",
+          "allocation"
+        ],
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "description": "The payment id."
+          },
+          "allocation": {
+            "description": "The allocation.",
+            "$ref": "#/components/schemas/PaymentAllocation"
+          }
+        },
+        "description": "The result of a payoff."
+      },
+      "Problem": {
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "correlationId"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The error type, `urn:credere:error:&lt;code&gt;`."
+          },
+          "title": {
+            "type": "string",
+            "description": "A short summary of the error type."
+          },
+          "status": {
+            "type": "integer",
+            "description": "The HTTP status.",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string",
+            "description": "The `DomainError.Code`, or `bad-request`, `forbidden` or `internal-error`."
+          },
+          "correlationId": {
+            "type": "string",
+            "description": "The request's correlation id, also in the `X-Correlation-Id` header."
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A message without personal data. Absent on a 500."
+          },
+          "errors": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "On a 400 with code `validation`: the messages by camelCase request field."
+          },
+          "expected": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "With `stale-terms-version`: the current terms version.",
+            "format": "int32"
+          },
+          "actual": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "With `stale-terms-version`: the version the caller sent.",
+            "format": "int32"
+          },
+          "quotedTotal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "With `payoff-quote-stale`: the total the caller quoted.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "currentTotal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "With `payoff-quote-stale`: the loan's current payoff total.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          }
+        },
+        "description": "The `application/problem+json` body of every failure (RFC 9457; docs/api.md, Errors). Only `errors`,\n`expected`, `actual`, `quotedTotal` and `currentTotal` are ever absent, and each appears only\nwith the code that defines it."
+      },
+      "RecordPaymentRequest": {
+        "required": [
+          "amount",
+          "effectiveDate"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "description": "The amount paid.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "effectiveDate": {
+            "type": "string",
+            "description": "The business date of the payment, `yyyy-MM-dd`."
+          }
+        },
+        "description": "The body of `POST /loans/{id}/payments`."
+      },
+      "RepaymentType": {
+        "enum": [
+          "Annuity",
+          "Differentiated",
+          "InterestOnlyBullet"
+        ],
+        "description": "The repayment schedule types supported by Servicing in M2."
+      },
+      "RequestedTerms": {
+        "required": [
+          "principal",
+          "termMonths"
+        ],
+        "type": "object",
+        "properties": {
+          "principal": {
+            "description": "The requested principal.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "termMonths": {
+            "type": "integer",
+            "description": "The requested term in whole months.",
+            "format": "int32"
+          }
+        },
+        "description": "The terms the applicant asked for."
+      },
+      "Schedule": {
+        "required": [
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleRow"
+            },
+            "description": "The dated rows."
+          }
+        },
+        "description": "The loan's original amortization schedule."
+      },
+      "ScheduleRow": {
+        "required": [
+          "index",
+          "paymentDate",
+          "openingBalance",
+          "capitalisedInterest",
+          "interestDue",
+          "principalDue",
+          "totalPayment",
+          "closingBalance"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The row number, from 1.",
+            "format": "int32"
+          },
+          "paymentDate": {
+            "type": "string",
+            "description": "The payment date."
+          },
+          "openingBalance": {
+            "description": "The balance before the payment.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "capitalisedInterest": {
+            "description": "The interest added to the balance.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "interestDue": {
+            "description": "The interest due.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "principalDue": {
+            "description": "The principal due.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "totalPayment": {
+            "description": "The total payment.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "closingBalance": {
+            "description": "The balance after the payment.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "description": "One dated row of a schedule."
+      },
+      "SubmitApplicationRequest": {
+        "required": [
+          "applicant",
+          "product",
+          "requestedTerms"
+        ],
+        "type": "object",
+        "properties": {
+          "applicant": {
+            "description": "The applicant.",
+            "$ref": "#/components/schemas/Applicant"
+          },
+          "product": {
+            "type": "string",
+            "description": "The product code: 1 to 32 characters of A-Z, 0-9, `-` and `_`."
+          },
+          "requestedTerms": {
+            "description": "The requested terms.",
+            "$ref": "#/components/schemas/RequestedTerms"
+          }
+        },
+        "description": "The body of `POST /applications`."
+      },
+      "TimelineEntry": {
+        "required": [
+          "version",
+          "eventType",
+          "occurredAt",
+          "recordedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "description": "The loan's history stream version.",
+            "format": "int64"
+          },
+          "eventType": {
+            "type": "string",
+            "description": "The history event name, such as `LoanActivated`."
+          },
+          "occurredAt": {
+            "type": "string",
+            "description": "The business date."
+          },
+          "recordedAt": {
+            "type": "string",
+            "description": "The instant it was recorded, in ISO 8601 UTC."
+          }
+        },
+        "description": "One entry of a loan's history, without its payload."
       }
     },
     "securitySchemes": {
@@ -54,6 +2569,15 @@
   "tags": [
     {
       "name": "Credere.Api"
+    },
+    {
+      "name": "ApplicationEndpoints"
+    },
+    {
+      "name": "DisbursementIntentEndpoints"
+    },
+    {
+      "name": "LoanEndpoints"
     }
   ]
 }
