@@ -127,8 +127,14 @@ export async function postAction<T>(path: string, body: unknown, idempotencyKey:
   }
 
   if (response.ok) {
-    const text = await response.text();
-    return { ok: true, status: response.status, body: text ? (JSON.parse(text) as T) : null };
+    // The API may already have committed. A body that is cut off or is not JSON says nothing about that, so it is an
+    // unknown outcome (status 0), exactly like a failed request: the caller keeps the key and retries the same call.
+    try {
+      const text = await response.text();
+      return { ok: true, status: response.status, body: text ? (JSON.parse(text) as T) : null };
+    } catch {
+      return failure(0, { title: "The response was interrupted. Retry to find out whether it went through." });
+    }
   }
 
   const problem = await readProblem(response);

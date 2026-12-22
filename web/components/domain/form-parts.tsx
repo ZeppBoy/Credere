@@ -51,8 +51,8 @@ export function FormShell({
   onSubmit: (form: FormData) => void;
   children: ReactNode;
 }) {
-  // While an earlier submission has an unknown outcome the fields are locked and a submit repeats that submission,
-  // so what the banker sees is what the API receives.
+  // The fields are locked while a request is in flight and while an earlier submission has an unknown outcome, and a
+  // submit then repeats that submission, so what the banker sees is what the API receives.
   const last = useRef<FormData | null>(null);
   return (
     <form
@@ -69,7 +69,7 @@ export function FormShell({
         <h3 className="font-semibold">{title}</h3>
         {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
       </div>
-      <fieldset disabled={state.retrying} className="space-y-4">{children}</fieldset>
+      <fieldset disabled={state.retrying || state.pending} className="space-y-4">{children}</fieldset>
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={state.pending}>
           {state.pending ? "Working…" : state.retrying ? `Retry: ${submitLabel.toLowerCase()}` : submitLabel}
