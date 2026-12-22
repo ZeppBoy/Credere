@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { formatMoney, isAmountInput, type Money } from "@/lib/api";
+import { formatMoney, isAmountInput, type Money, type PaymentAllocation } from "@/lib/api";
 import { Field, FormShell, TextInput } from "./form-parts";
 import { useAction } from "./use-action";
 
@@ -135,9 +135,14 @@ export function ActivateForm({ loanId }: { loanId: string }) {
   );
 }
 
-export function PaymentForm({ loanId, currency }: { loanId: string; currency: string }) {
-  const { run, state } = useAction<unknown>(`loans/${loanId}/payments`, "Payment recorded.");
+/**
+ * The payment form, and the allocation of the last payment it recorded. The component stays mounted when that payment
+ * pays the loan off, so `closed` hides the fields but not the result, and an overpayment is never lost to a refresh.
+ */
+export function PaymentForm({ loanId, currency, closed }: { loanId: string; currency: string; closed: boolean }) {
+  const { run, state } = useAction<{ allocation: PaymentAllocation }>(`loans/${loanId}/payments`, "Payment recorded.");
   const [local, setLocal] = useState<Local>({});
+  const [allocation, setAllocation] = useState<PaymentAllocation | null>(null);
 
   async function submit(form: FormData) {
     const amount = text(form, "amount");
@@ -146,24 +151,48 @@ export function PaymentForm({ loanId, currency }: { loanId: string; currency: st
       return;
     }
     setLocal({});
-    await run({ amount: { amount, currency }, effectiveDate: text(form, "effectiveDate") });
+    const result = await run({ amount: { amount, currency }, effectiveDate: text(form, "effectiveDate") });
+    if (result.ok && result.body) {
+      setAllocation(result.body.allocation);
+    }
   }
 
+  const excess = allocation !== null && /[1-9]/.test(allocation.excess.amount) ? allocation.excess : null;
+
   return (
-    <FormShell
-      title="Record a payment"
-      description="The API allocates it: fees, past-due interest, current interest, then principal."
-      state={state}
-      submitLabel="Record payment"
-      onSubmit={submit}
-    >
-      <Field label={`Amount (${currency})`} name="amount" errors={[...(local.amount ?? []), ...(state.fieldErrors.amount ?? [])]}>
-        <TextInput name="amount" inputMode="decimal" required />
-      </Field>
-      <Field label="Effective date" name="effectiveDate" errors={state.fieldErrors.effectiveDate} hint={DATE_HINT}>
-        <TextInput name="effectiveDate" type="date" required />
-      </Field>
-    </FormShell>
+    <>
+      {closed ? null : (
+        <FormShell
+          title="Record a payment"
+          description="The API allocates it: fees, past-due interest, current interest, then principal."
+          state={state}
+          submitLabel="Record payment"
+          onSubmit={submit}
+        >
+          <Field label={`Amount (${currency})`} name="amount" errors={[...(local.amount ?? []), ...(state.fieldErrors.amount ?? [])]}>
+            <TextInput name="amount" inputMode="decimal" required />
+          </Field>
+          <Field label="Effective date" name="effectiveDate" errors={state.fieldErrors.effectiveDate} hint={DATE_HINT}>
+            <TextInput name="effectiveDate" type="date" required />
+          </Field>
+        </FormShell>
+      )}
+      {allocation ? (
+        <div className="mt-4 max-w-xl space-y-1 rounded-md border border-border p-4 text-sm" role="status">
+          <h3 className="font-semibold">Last payment, as allocated</h3>
+          <p>
+            Fees {formatMoney(allocation.feesAllocated)} · past-due interest {formatMoney(allocation.pastDueInterestAllocated)} ·
+            current interest {formatMoney(allocation.currentInterestAllocated)} · principal {formatMoney(allocation.principalAllocated)}
+          </p>
+          <p>Principal still owed: {formatMoney(allocation.newRemainingPrincipal)}</p>
+          {excess ? (
+            <p className="font-medium text-amber-800 dark:text-amber-300">
+              Overpayment of {formatMoney(excess)} awaits return to the borrower. The loan is paid off.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </>
   );
 }
 

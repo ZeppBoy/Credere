@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { DecisionForm, DisburseForm } from "@/components/domain/action-forms";
 import { ApplicationStateBadge, EmptyState, Fact, Facts, MoneyText, PageHeader, Section } from "@/components/domain/display";
+import { HandoffPoll } from "@/components/domain/handoff-poll";
 import { apiGet } from "@/components/domain/server-api";
 import { formatDate, formatInstant, formatPercent, type Application, type DisbursementIntent, type Page } from "@/lib/api";
 
@@ -95,7 +96,10 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
             </p>
           )
         ) : application.state === "AcceptedByBorrower" ? (
-          <EmptyState>Awaiting handoff. The disbursement appears here a moment after the acceptance is delivered; reload the page.</EmptyState>
+          <>
+            <HandoffPoll />
+            <EmptyState>Awaiting handoff. The disbursement appears here a moment after the acceptance is delivered. This page checks again for a short while; reload it if nothing appears.</EmptyState>
+          </>
         ) : (
           <EmptyState>Not applicable until the borrower has accepted the terms.</EmptyState>
         )}

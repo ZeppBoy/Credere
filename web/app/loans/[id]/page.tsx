@@ -55,7 +55,7 @@ export default async function LoanPage({ params }: { params: Promise<{ id: strin
       <Section title="Actions">
         <div className="grid gap-6 lg:grid-cols-2">
           {loan.state === "Disbursed" ? <ActivateForm loanId={loan.id} /> : null}
-          {!closed && loan.state !== "Disbursed" ? <PaymentForm loanId={loan.id} currency={currency} /> : null}
+          {loan.state !== "Disbursed" ? <PaymentForm loanId={loan.id} currency={currency} closed={closed} /> : null}
           {!closed ? (
             <div className="max-w-xl rounded-md border border-border p-4">
               <h3 className="font-semibold">Pay off the loan</h3>
