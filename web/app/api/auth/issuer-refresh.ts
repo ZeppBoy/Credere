@@ -81,8 +81,10 @@ export function issuerRefresher(options: IssuerRefreshOptions): Refresher {
     if (
       !body ||
       typeof body.access_token !== "string" ||
+      body.access_token.trim() === "" ||
       typeof body.expires_in !== "number" ||
-      !Number.isFinite(body.expires_in)
+      !Number.isFinite(body.expires_in) ||
+      body.expires_in <= 0
     ) {
       throw new IssuerUnavailableError("The token endpoint answered 200 without a usable token response.", response.status);
     }

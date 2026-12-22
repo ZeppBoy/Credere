@@ -105,6 +105,11 @@ for (const [name, reply] of [
   ["a 200 that is not JSON", { status: 200, raw: "not json" }],
   ["a 200 without an access token", { status: 200, json: { expires_in: 900 } }],
   ["a 200 without a lifetime", { status: 200, json: { access_token: "a" } }],
+  ["a 200 with an empty access token", { status: 200, json: { access_token: "", expires_in: 900 } }],
+  ["a 200 with a blank access token", { status: 200, json: { access_token: "  ", expires_in: 900 } }],
+  ["a 200 with a lifetime of zero", { status: 200, json: { access_token: "a", expires_in: 0 } }],
+  ["a 200 with a negative lifetime", { status: 200, json: { access_token: "a", expires_in: -5 } }],
+  ["a 200 with a lifetime that is a string", { status: 200, json: { access_token: "a", expires_in: "900" } }],
 ]) {
   test(`${name} throws instead of storing an unusable session`, async () => {
     const endpoint = await fakeEndpoint(() => reply);
