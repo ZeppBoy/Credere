@@ -6,7 +6,8 @@ import type { NextAuthOptions } from "next-auth";
 import { getToken } from "next-auth/jwt";
 import type { NextRequest } from "next/server";
 
-import { SessionStore, type RefreshedTokens } from "@/app/api/auth/session-store";
+import { issuerRefresher } from "@/app/api/auth/issuer-refresh";
+import { SessionStore } from "@/app/api/auth/session-store";
 
 /**
  * Server-side authentication (ADR-0014, D1/D4). Next-auth's session cookie holds only a random session id and its
@@ -89,33 +90,21 @@ function tokenEndpoint(): Promise<string> {
   return discovery.then((document) => document.token_endpoint);
 }
 
-/** Exchanges a refresh token at the issuer's token endpoint (ADR-0014). */
-async function refreshAtIssuer(refreshToken: string): Promise<RefreshedTokens | null> {
-  const response = await fetch(await tokenEndpoint(), {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-    body: new URLSearchParams({
-      grant_type: "refresh_token",
-      refresh_token: refreshToken,
-      client_id: setting("OIDC_CLIENT_ID", "credere-banker"),
-      client_secret: setting("OIDC_CLIENT_SECRET"),
-    }),
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    // invalid_grant: the refresh token expired, was already used, or the user is gone. The session ends.
-    return null;
-  }
-
-  const body = (await response.json()) as { access_token: string; refresh_token?: string; expires_in: number };
-  // The issuer rotates refresh tokens. If a provider does not, the store keeps the old one.
-  return { accessToken: body.access_token, refreshToken: body.refresh_token, expiresIn: body.expires_in };
-}
+/**
+ * Exchanges a refresh token at the issuer's token endpoint (ADR-0014). A refused grant ends the session; an issuer
+ * that is down, throttling or misconfigured throws and leaves it in place (issuer-refresh.ts).
+ */
+const refreshAtIssuer = issuerRefresher({
+  tokenEndpoint,
+  clientId: () => setting("OIDC_CLIENT_ID", "credere-banker"),
+  clientSecret: () => setting("OIDC_CLIENT_SECRET"),
+});
 
 /**
  * Returns a bearer token for the session, refreshing it when it is within 30 seconds of expiry. Concurrent callers
- * share one refresh. Returns null when the session is unknown, expired, signed out, or can no longer be refreshed.
+ * share one refresh. Returns null when the session is unknown, expired, signed out, or its refresh token was refused.
+ * Throws when the issuer cannot be reached or does not answer sensibly: the session is kept, and the caller must not
+ * treat that as a sign-out.
  */
 export function accessTokenFor(sid: string): Promise<string | null> {
   return store().accessToken(sid, refreshAtIssuer);

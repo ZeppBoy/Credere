@@ -41,7 +41,17 @@ async function forward(request: NextRequest, context: Context): Promise<NextResp
   }
 
   const sid = await sessionIdFrom(request);
-  const token = sid ? await accessTokenFor(sid) : null;
+  let token: string | null = null;
+  if (sid) {
+    try {
+      token = await accessTokenFor(sid);
+    } catch (error) {
+      // The issuer could not be asked, so the session is neither confirmed nor ended: 503, not 401, and nothing of
+      // the issuer's answer or address in the response. The next request tries again.
+      console.error("Token refresh failed:", error instanceof Error ? error.name : "unknown error");
+      return problem(503, "Sign-in service unavailable. Try again shortly.");
+    }
+  }
   if (!token) {
     return problem(401, "Not signed in");
   }
