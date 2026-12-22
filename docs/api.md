@@ -316,7 +316,7 @@ One operator drives the journey that the Playwright test in M3-10 follows. Each 
 
 ## Facade additions required
 
-These additions are not in the merged facades. They are public signatures (AGENTS.md §13), approved on this document's PR and implemented in M3-C3, after M3-C1 and M3-C2 merge, with working implementations and tests. M3-06 consumes them through the HTTP endpoints and edits no facade; M3-04 later adds its delivery members to the same interfaces. The order is proposed on #138 and #123 and awaits the coordinator's confirmation. Each follows ADR-0008, ADR-0012 and the file layout of the existing slices.
+M3-C3 shipped the four paged queries below in [PR #145](https://github.com/ZeppBoy/Credere/pull/145), with working implementations and tests. M3-06 consumes them through the HTTP endpoints. The [approved sequence](architecture.md#paths-for-the-m3-delivery-tasks) puts acceptance disclosure in M3-F2 and the delivery members in M3-04. Both tasks remain planned.
 
 ```csharp
 // IOriginationModule — fields appended to the existing filter, in place of a new method.
